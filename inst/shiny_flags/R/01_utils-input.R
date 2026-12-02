@@ -490,14 +490,32 @@ save_modal <- function(ns, settings, have_comments) {
 # create modal to confirm closing the app with unsaved changes
 close_modal <- function(ns) {
   shiny::modalDialog(
-    title = "Close app",
-    "There are unsaved changes. The edited data is returned to R either way,
-     but only saving writes it to file.",
+    title = "Quit app",
+    "There are unsaved changes. Only saving writes them to file. Quitting also
+     returns the edited data as the result of launch_flags_app().",
     footer = shiny::tagList(
       shiny::modalButton("Cancel"),
-      shiny::actionButton(ns("close_nosave"), "Close without saving", class = "btn-outline-secondary"),
-      shiny::actionButton(ns("close_save"), "Save and close", class = "btn-secondary")
+      shiny::actionButton(ns("close_nosave"), "Quit without saving", class = "btn-outline-secondary"),
+      shiny::actionButton(ns("close_save"), "Save and quit", class = "btn-secondary")
     )
+  )
+}
+
+# modal shown when loading data or closing the app in a window while another
+# window of the app holds data
+other_window_modal <- function(action = c("load", "close")) {
+  action <- match.arg(action)
+  shiny::modalDialog(
+    title = "Data loaded in another window",
+    switch(action,
+      load = "Data is already loaded in another window of this app, and only
+              one window can hold data. Continue in that window. Closing this 
+              tab will not quit the app.",
+      close = "Data is loaded in another window of this app. Quit the app from
+               that window. Closing this window does not affect the other one."
+    ),
+    easyClose = TRUE,
+    footer = shiny::modalButton("OK")
   )
 }
 

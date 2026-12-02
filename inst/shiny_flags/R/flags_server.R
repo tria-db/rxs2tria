@@ -13,7 +13,7 @@ flags_server <- function(id, main_session, comments_out) {
     # reactive containers for rings data
     # NOTE: rings_data_org is the basis for the plot, rings_data_edited tracks
     # edits of the flag inputs for selected rings. edits are then propagated back
-    # to rings_data_org when the save / update btn is clicked
+    # to rings_data_org when the update btn ("Update excluded in plot") is clicked
     rings_data_org <- shiny::reactiveVal(NULL)
     rings_data_edited <- shiny::reactiveVal(NULL)
 
@@ -64,10 +64,18 @@ flags_server <- function(id, main_session, comments_out) {
     pending_rwl_export <- shiny::reactiveVal(NULL)
 
     # LOAD INPUT DATA ----------------------------------------------------------
+    # only one window of the app may hold data (cf. app_state)
+    other_has_data <- function() {
+      !is.null(app_state$data_session) &&
+        !identical(app_state$data_session, main_session$token)
+    }
+
     # open input modal when button open_input_modal is clicked
     shiny::observe({
+      if (other_has_data()) {
+        shiny::showModal(other_window_modal("load"))
       # warn before discarding unsaved edits
-      if (unsaved()) {
+      } else if (unsaved()) {
         shiny::showModal(input_warning_modal(ns))
       } else {
         shiny::showModal(input_source_modal(ns))
@@ -91,8 +99,13 @@ flags_server <- function(id, main_session, comments_out) {
       )
     })
 
-    # when inputs are confirmed, load data
+    # when inputs are confirmed, load data (unless another window loaded data
+    # while the input modal was open)
     shiny::observe({
+      if (other_has_data()) {
+        shiny::showModal(other_window_modal("load"))
+        return()
+      }
       safe_block({
         res <- switch(input$load_type,
           "env" = load_data_env(
@@ -124,6 +137,7 @@ flags_server <- function(id, main_session, comments_out) {
         input_data$prf_data <- res$prf_data
         input_data$rings_data <- res$rings_data
         input_data$rxsmeta_data <- res$rxsmeta_data
+        app_state$data_session <- main_session$token
         # new data: clear the selection and zoom of the previous data
         sel_marker(NULL)
         sel_image(NULL)
@@ -136,7 +150,7 @@ flags_server <- function(id, main_session, comments_out) {
       )
     }) |> shiny::bindEvent(input$confirm_input)
 
-    # initialize rings_data_org with input rings data
+    # initialize rings_data_org and its editable copy with input rings data
     shiny::observe({
       df_rings <- input_data$rings_data |>
         init_flag_columns(all_flags) |>
@@ -149,23 +163,20 @@ flags_server <- function(id, main_session, comments_out) {
         arrange_rings()
 
       rings_data_org(df_rings)
-    }) |> shiny::bindEvent(input_data$rings_data)
+      rings_data_edited(df_rings)
 
-    # initialize editable copy of rings_data_org, nothing unsaved yet; the
-    # first save of new data asks for the paths again
-    shiny::observe({
-      rings_data_edited(rings_data_org())
+      # new data: nothing unsaved yet, the first save asks for the paths again
       unsaved(FALSE)
       last_saved(NULL)
       save_settings$not_set <- TRUE
 
       # also show the flag columns with values in the loaded data
-      flagged <- names(which(count_flagged(rings_data_org()) > 0))
+      flagged <- names(which(count_flagged(df_rings) > 0))
       sel <- sel_hot_cols()
       groups <- list(disqual = disqual_issues, techn = technical_issues,
                      other = other_issues, discrete = discrete_features)
       sel_hot_cols(purrr::imap(groups, \(cols, g) cols[cols %in% c(sel[[g]], flagged)]))
-    }) |> shiny::bindEvent(rings_data_org())
+    }) |> shiny::bindEvent(input_data$rings_data)
 
     # if there are comments to handle, initialize images_edited with input rxsmeta data
     # and show the progress tab, else hide it
@@ -1374,17 +1385,32 @@ flags_server <- function(id, main_session, comments_out) {
     # stop the app, returning the edited data to R (no leave-page guard after)
     close_app <- function() {
       session$sendCustomMessage("unsaved", list(id = ns("save_btn"), unsaved = FALSE))
+      result <- flags_result()
       shiny::showModal(shiny::modalDialog(
-        title = "App closed",
-        "The edited data was returned to R. You can close this tab.",
+        title = "App quit",
+        if (!is.null(result)) {
+          shiny::p(shiny::HTML(
+            "The edited data is the result of <code>launch_flags_app()</code>.
+             If you did not assign it (e.g. <code>flags &lt;- launch_flags_app()</code>),
+             run <code>flags &lt;- .Last.value</code> straight away."
+          ))
+        },
+        shiny::p("You can close this tab."),
         footer = NULL
       ))
-      shiny::stopApp(flags_result())
+      shiny::stopApp(result)
     }
 
-    # close directly, or ask to save first if there are unsaved changes
+    # close directly, or ask to save first if there are unsaved changes; not
+    # from a window without data while another holds data
     shiny::observe({
-      if (unsaved()) shiny::showModal(close_modal(ns)) else close_app()
+      if (other_has_data()) {
+        shiny::showModal(other_window_modal("close"))
+      } else if (unsaved()) {
+        shiny::showModal(close_modal(ns))
+      } else {
+        close_app()
+      }
     }) |> shiny::bindEvent(input$close_btn)
 
     shiny::observe(close_app()) |> shiny::bindEvent(input$close_nosave)
@@ -1401,9 +1427,23 @@ flags_server <- function(id, main_session, comments_out) {
       }
     }) |> shiny::bindEvent(input$close_save)
 
-    # closing the tab (or reloading the page) also ends the app
+    # closing the window with data, or the last window, also ends the app
+    # (returning this window's data), unless a new session connects within a
+    # few seconds (page reload, which discards the edits)
+    app_state$n_open <- app_state$n_open + 1L
+    app_state$n_started <- app_state$n_started + 1L
     session$onSessionEnded(function() {
-      shiny::stopApp(shiny::isolate(flags_result()))
+      app_state$n_open <- app_state$n_open - 1L
+      had_data <- identical(app_state$data_session, main_session$token)
+      if (had_data) app_state$data_session <- NULL
+      result <- shiny::isolate(flags_result())
+      n_started <- app_state$n_started
+      later::later(function() {
+        if (app_state$running && app_state$n_started == n_started &&
+              (had_data || app_state$n_open == 0L)) {
+          shiny::stopApp(result)
+        }
+      }, delay = 3)
     })
 
     # EXPORT RWL ---------------------------------------------------------------

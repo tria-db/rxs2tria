@@ -22,8 +22,9 @@ launch_metadata_app <- function(server_run = FALSE) {
 
 #' Launch the ring flags Shiny app
 #'
-#' The app returns the edited data when it is closed with "Close app" or by
-#' closing the browser tab. Saving to file in the app keeps the edits if the
+#' The app returns the edited data when it is quit with "Quit app" or by
+#' closing the browser tab. Assign the result to keep it, or use `.Last.value`
+#' straight after the app quits. Saving to file in the app keeps the edits if the
 #' app or the R session stops otherwise.
 #'
 #' @returns Invisibly, a list with `rings`, the rings data with the ring flags

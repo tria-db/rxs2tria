@@ -113,7 +113,7 @@ flags_ui <- function(id) {
       shiny::hr(class = "hr-slim"),
 
       # button to close the app and return the edited data to R ----
-      shiny::actionButton(ns("close_btn"), "Close app", icon = shiny::icon("xmark"),
+      shiny::actionButton(ns("close_btn"), "Quit app", icon = shiny::icon("xmark"),
                           class = "btn-outline-secondary", width = "100%")
       
       

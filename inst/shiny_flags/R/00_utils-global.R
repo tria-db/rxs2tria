@@ -1,6 +1,20 @@
 # GLOBAL OPTIONS -----------
 options(shiny.maxRequestSize = 100 * 1024^2)  # Set limit to 500 MB
 
+# APP STATE -----------
+# shared by all sessions (browser windows) of an app run, cf. the closing logic
+# in flags_server.R: data_session is the token of the only session allowed to
+# hold data; n_open and n_started count the open and ever started sessions (a
+# page reload starts a new session); running is FALSE once this app run
+# stopped, so that a pending stop cannot hit an app launched shortly after in
+# the same R session
+app_state <- new.env()
+app_state$data_session <- NULL
+app_state$n_open <- 0L
+app_state$n_started <- 0L
+app_state$running <- TRUE
+shiny::onStop(function() app_state$running <- FALSE)
+
 # COLORS ------------------
 # chrome palette, shared with TRIAhub (see DESIGN.md)
 prim_col <- "#006168"
