@@ -294,6 +294,27 @@ input.htCheckboxRendererInput[type='checkbox'] {
 .selectize-input input:focus-visible {
   outline: none;
 }
+/* long file names in single selects: the selected item on one line, cut with
+   an ellipsis; the options of the open list wrap (file names have no spaces) */
+.selectize-control.single .selectize-input > .item {
+  max-width: calc(100% - 1.5rem); // room for the caret
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.selectize-dropdown .option {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+/* long paths cut at the start (…/end/of/path), so the folder name stays
+   visible; the path itself in a <bdi dir="ltr"> */
+.path-start-ellipsis {
+  direction: rtl;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 /* checkboxes, radio buttons and switches in the berry action colour;
    ring on keyboard focus only */
 .shiny-input-container .checkbox input,

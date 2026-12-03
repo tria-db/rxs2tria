@@ -11,6 +11,12 @@ $(function () {
     e.returnValue = ""; // older browsers
   });
 
+  // without R (process stopped), the edits are lost anyway and can't be
+  // saved, so leaving the page needs no guard
+  $(document).on("shiny:disconnected", function () {
+    unsaved = false;
+  });
+
   Shiny.addCustomMessageHandler("unsaved", function (msg) {
     unsaved = msg.unsaved;
     $("#" + msg.id).toggleClass("has-unsaved", unsaved);

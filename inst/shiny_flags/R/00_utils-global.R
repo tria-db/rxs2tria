@@ -1,6 +1,3 @@
-# GLOBAL OPTIONS -----------
-options(shiny.maxRequestSize = 100 * 1024^2)  # Set limit to 500 MB
-
 # APP STATE -----------
 # shared by all sessions (browser windows) of an app run, cf. the closing logic
 # in flags_server.R: data_session is the token of the only session allowed to

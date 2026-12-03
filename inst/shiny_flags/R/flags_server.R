@@ -70,6 +70,54 @@ flags_server <- function(id, main_session, comments_out) {
         !identical(app_state$data_session, main_session$token)
     }
 
+    # data passed to launch_flags_app() (NULL if none), an option of the
+    # input modal
+    launch_input <- shiny::getShinyOption("flags_input")
+    launch_call <- shiny::getShinyOption("flags_call")
+
+    # source objects of the loaded data, kept unchanged for saving
+    src <- shiny::reactiveVal(NULL)
+
+    # load the source objects (cf. read_input_files()) into the app
+    load_src <- function(s, err_title = "Error loading data") {
+      safe_block({
+        res <- prepare_input(s)
+        validate_input_dfs(res$prf_data, res$rings_data)
+        res$rxsmeta_data <- validate_rxsmeta_df(res$rxsmeta_data, res$rings_data)
+
+        input_data$prf_data <- res$prf_data
+        input_data$rings_data <- res$rings_data
+        input_data$rxsmeta_data <- res$rxsmeta_data
+        src(s)
+        app_state$data_session <- main_session$token
+        # new data: clear the selection and zoom of the previous data
+        sel_marker(NULL)
+        sel_image(NULL)
+        crn_x_axes(NULL)
+        shiny::removeModal()
+      },
+      err_title = err_title,
+      err_message = "There was an error reading the provided input data:\n",
+      propagate_err = FALSE
+      )
+    }
+
+    # show the input modal; the counter re-checks its Proceed button
+    input_modal_shown <- shiny::reactiveVal(0)
+    show_input_modal <- function() {
+      shiny::showModal(input_source_modal(ns, launch_input))
+      input_modal_shown(shiny::isolate(input_modal_shown()) + 1)
+    }
+
+    # input modal on start (and page reload), unless another window holds data
+    shiny::observeEvent(TRUE, once = TRUE, {
+      if (other_has_data()) {
+        shiny::showModal(other_window_modal("load"))
+      } else {
+        show_input_modal()
+      }
+    })
+
     # open input modal when button open_input_modal is clicked
     shiny::observe({
       if (other_has_data()) {
@@ -78,14 +126,14 @@ flags_server <- function(id, main_session, comments_out) {
       } else if (unsaved()) {
         shiny::showModal(input_warning_modal(ns))
       } else {
-        shiny::showModal(input_source_modal(ns))
+        show_input_modal()
       }
     }) |> shiny::bindEvent(input$open_input_modal)
 
     # show input source modal after overwrite confirmed
     shiny::observe({
       shiny::removeModal()
-      shiny::showModal(input_source_modal(ns))
+      show_input_modal()
     }) |> shiny::bindEvent(input$confirm_overwrite) # cf. input_warning_modal
 
     # dynamic ui to provide input data details (cf. input_source_modal)
@@ -93,10 +141,120 @@ flags_server <- function(id, main_session, comments_out) {
       shiny::req(input$load_type)
 
       switch(input$load_type,
-        "env" = build_env_inputs(ns),
-        "csv" = build_csv_inputs(ns),
+        "launch" = build_launch_info(launch_call),
+        "folder" = build_folder_inputs(ns),
         "example" = build_example_inputs(ns)
       )
+    })
+
+    # folder choice of the input modal (cf. build_folder_inputs())
+    folder_roots <- c(
+      "Working directory" = shiny::getShinyOption("launch_wd", default = getwd()),
+      Home = fs::path_home(),
+      shinyFiles::getVolumes()()
+    )
+    shinyFiles::shinyDirChoose(input, "folder", roots = folder_roots, session = session)
+    # chosen folder and its rxs2tria files, NULL until a folder is chosen
+    sel_folder <- shiny::reactive({
+      if (!is.list(input$folder)) return(NULL)
+      path <- shinyFiles::parseDirPath(folder_roots, input$folder)
+      if (length(path) == 1) path
+    })
+    # the path, cut at the start if too long (cf. custom-theme.scss), the full
+    # path on hover
+    output$folder_path <- shiny::renderUI({
+      path <- sel_folder()
+      if (is.null(path)) return("No folder chosen")
+      bslib::tooltip(
+        shiny::div(class = "path-start-ellipsis", shiny::tags$bdi(dir = "ltr", path)),
+        path
+      )
+    })
+
+    folder_files <- shiny::reactive({
+      if (!is.null(sel_folder())) rxs2tria:::find_qwa_files(sel_folder())
+    })
+    # other csv and json files of the folder, to choose files of other names
+    folder_other <- shiny::reactive({
+      if (is.null(sel_folder())) return(character(0))
+      files <- fs::dir_ls(fs::path_abs(sel_folder()), type = "file",
+                          regexp = "\\.(csv|json)(\\.gz)?$")
+      setdiff(as.character(files), folder_files()$file)
+    })
+
+    # one dropdown per file type, the QWA files of the type (preselected, cf.
+    # preselect_files()) and the other files of the folder
+    output$folder_files_ui <- shiny::renderUI({
+      shiny::req(sel_folder())
+      qwa_files <- folder_files()
+      other <- folder_other()
+      if (nrow(qwa_files) == 0 && length(other) == 0) {
+        return(shiny::tags$p(
+          class = "text-danger small",
+          shiny::icon("triangle-exclamation"),
+          "No csv or json files in this folder."
+        ))
+      }
+      has_rings <- any(qwa_files$type == "rings")
+      pre <- preselect_files(qwa_files)
+      # "none" is no file (cf. folder_choice()); selectize treats "" as no
+      # selection and shows the first option instead
+      file_choices <- function(types, other_ext, none = TRUE) {
+        files <- qwa_files$file[qwa_files$type %in% types]
+        other <- other[grepl(other_ext, other, ignore.case = TRUE)]
+        groups <- list(
+          "QWA files" = as.list(stats::setNames(files, fs::path_file(files))),
+          "Other files in this folder" = as.list(stats::setNames(other, fs::path_file(other)))
+        )
+        c(if (none) list("None" = "none"), purrr::compact(groups))
+      }
+      csv <- "\\.csv(\\.gz)?$"
+      csv_json <- "\\.(csv|json)(\\.gz)?$"
+      shiny::tagList(
+        if (!has_rings) {
+          shiny::tags$p(
+            class = "text-danger small",
+            shiny::icon("triangle-exclamation"),
+            "No rings file (..._QWArings.csv(.gz)) in this folder, choose the
+             rings file among the other files."
+          )
+        },
+        shiny::selectInput(ns("folder_rings"), "Rings",
+                           choices = file_choices("rings", csv, none = !has_rings),
+                           selected = if (has_rings) pre$rings else "none"),
+        shiny::selectInput(ns("folder_meta"), "Images metadata (QWAmetadata or QWAimages)",
+                           choices = file_choices(c("metadata", "images"), csv_json),
+                           selected = if (is.na(pre$meta)) "none" else pre$meta),
+        shiny::selectInput(ns("folder_prf"), "Sector profile",
+                           choices = file_choices("profile", csv),
+                           selected = if (is.na(pre$profile)) "none" else pre$profile)
+      )
+    })
+
+    # changing the rings file selects the metadata and profile of its prefix,
+    # if there are any (else the selection is kept)
+    shiny::observe({
+      files <- folder_files()
+      shiny::req(files)
+      key <- files$prefix[files$file == input$folder_rings]
+      pre <- preselect_files(files, key = dplyr::coalesce(key, ""))
+      if (!is.na(pre$meta)) shiny::updateSelectInput(session, "folder_meta", selected = pre$meta)
+      if (!is.na(pre$profile)) shiny::updateSelectInput(session, "folder_prf", selected = pre$profile)
+    }) |> shiny::bindEvent(input$folder_rings)
+
+    # files of the current folder chosen in a dropdown (removed dropdowns keep
+    # their last values)
+    folder_choice <- function(id) {
+      intersect(input[[id]], c(folder_files()$file, folder_other()))
+    }
+
+    # Proceed only with a valid choice: for files, a rings file of the chosen
+    # folder (re-checked whenever the modal opens, cf. show_input_modal())
+    shiny::observe({
+      input_modal_shown()
+      ok <- !identical(input$load_type, "folder") ||
+        (!is.null(sel_folder()) && shiny::isTruthy(folder_choice("folder_rings")))
+      shinyjs::toggleState("confirm_input", condition = ok)
     })
 
     # when inputs are confirmed, load data (unless another window loaded data
@@ -106,48 +264,27 @@ flags_server <- function(id, main_session, comments_out) {
         shiny::showModal(other_window_modal("load"))
         return()
       }
-      safe_block({
-        res <- switch(input$load_type,
-          "env" = load_data_env(
-            name_prf = input$name_prf,
-            name_rings = input$name_rings,
-            name_rxsmeta = input$name_rxsmeta
+      s <- safe_block({
+        switch(input$load_type,
+          "launch" = launch_input,
+          "folder" = read_input_files(
+            path_rings = folder_choice("folder_rings"),
+            path_meta = folder_choice("folder_meta"),
+            path_prf = folder_choice("folder_prf")
           ),
-          "csv" = load_data_csv(
-            path_prf = input$file_prf$datapath,
-            path_rings = input$file_rings$datapath,
-            path_rxsmeta = input$file_rxsmeta$datapath,
-            name_rxsmeta = input$file_rxsmeta$name
-          ),
-          "example" = {
-            # TODO: add example files to extdata
-            # path_prf <- system.file("extdata", "example_input",
-            #                         "prf_data.csv", package = "rxs2tria")
-            path_rings <- system.file("extdata", "TRIA_example_QWArings.csv.gz",
-                                      package = "rxs2tria")
-            path_rxsmeta <- system.file("extdata", "TRIA_example_QWAmetadata.json",
-                                        package = "rxs2tria")
-            load_data_csv(path_prf = NULL, path_rings, path_rxsmeta)
-          }
+          "example" = read_input_files(
+            path_rings = system.file("extdata", "TRIA_example_QWArings.csv.gz",
+                                     package = "rxs2tria"),
+            path_meta = system.file("extdata", "TRIA_example_QWAmetadata.json",
+                                    package = "rxs2tria")
+          )
         )
-        
-        validate_input_dfs(res$prf_data, res$rings_data)
-        res$rxsmeta_data <- validate_rxsmeta_df(res$rxsmeta_data, res$rings_data)
-
-        input_data$prf_data <- res$prf_data
-        input_data$rings_data <- res$rings_data
-        input_data$rxsmeta_data <- res$rxsmeta_data
-        app_state$data_session <- main_session$token
-        # new data: clear the selection and zoom of the previous data
-        sel_marker(NULL)
-        sel_image(NULL)
-        crn_x_axes(NULL)
-        shiny::removeModal()
       },
       err_title = glue::glue("Error loading data from {input$load_type}"),
       err_message = "There was an error reading the provided input data:\n",
       propagate_err = FALSE
       )
+      if (!is.null(s)) load_src(s, glue::glue("Error loading data from {input$load_type}"))
     }) |> shiny::bindEvent(input$confirm_input)
 
     # initialize rings_data_org and its editable copy with input rings data

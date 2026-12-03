@@ -49,6 +49,7 @@ Suggests:
     rmarkdown,
     sf,
     shiny,
+    shinyFiles,
     shinyjs,
     shinyTree,
     shinyvalidate,

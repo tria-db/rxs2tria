@@ -1,14 +1,19 @@
-# create the modal for input source selection
-input_source_modal <- function(ns){
+# create the modal for input source selection; with launch data (cf.
+# launch_flags_app()), its option comes first
+input_source_modal <- function(ns, launch_input = NULL){
   shiny::modalDialog(
     title = "Select input source",
     shiny::tagList(
+      shiny::tags$p(shiny::icon("circle-info"), shiny::tags$em(
+        "Only one window of the app can hold data. To work in the browser instead
+         of the viewer, open a browser window of the app and load the data there."
+      )),
       shiny::radioButtons(
         ns("load_type"),
-        "Choose input option:",
+        label = NULL,
         choices = c(
-          "Load data from R environment" = "env",
-          "Load data from csv files" = "csv",
+          if (!is.null(launch_input)) c("Load data passed from R session" = "launch"),
+          "Load data from files" = "folder",
           "Load example data" = "example")
       ),
       shiny::hr(),
@@ -34,90 +39,100 @@ input_warning_modal <- function(ns) {
   )
 }
 
-# create input fields for env vars / csv paths / example data
+# create the call of launch_flags_app() / folder choice / example data
 # (dynamic part of load_details_ui)
-build_env_inputs <- function(ns) {
+build_launch_info <- function(launch_call) {
   shiny::tagList(
-    "Provide the names of the data.frames in the current R environment:",
-    shiny::textInput(ns("name_prf"), "Profile data",
-                     value = "prf_sector"),
-    shiny::textInput(ns("name_rings"), "QWA rings data",
-                     value = "QWA_data$rings"),
-    shiny::textInput(ns("name_rxsmeta"), "QWA images metadata",
-                     value = "rxs_images")
-  )
+    shiny::tags$p("Data will be loaded according to your launch call:"),
+    shiny::tags$code(launch_call))
 }
-build_csv_inputs <- function(ns) {
+build_folder_inputs <- function(ns) {
   shiny::tagList(
-    "Provide the filepaths for the following:",
-    shiny::fileInput(ns("file_prf"), "Upload the QWA profile data",
-                     accept = c(".csv", ".gz")),
-    shiny::fileInput(ns("file_rings"), "Upload the QWA rings data",
-                     accept = c(".csv", ".gz")),
-    shiny::fileInput(ns("file_rxsmeta"),
-                     "Upload the images metadata (QWAmetadata .json or QWAimages .csv)",
-                     accept = c(".json", ".csv"))
+    shiny::tags$label("Folder", class = "control-label"),
+    shiny::div(
+      class = "input-group mb-3",
+      shiny::div(class = "form-control text-truncate",
+                 shiny::uiOutput(ns("folder_path"), inline = TRUE)),
+      shinyFiles::shinyDirButton(ns("folder"), "Choose folder",
+                                 "Select folder with the QWA files",
+                                 icon = shiny::icon("folder-open"),
+                                 allowDirCreate = FALSE)
+    ),
+    shiny::uiOutput(ns("folder_files_ui"))
   )
 }
 build_example_inputs <- function(ns) {
-  # TODO: implement example data selection
   shiny::tags$p(
-    shiny::tags$em("Using example dataset attached to package"),
+    "Using example dataset attached to package",
     shiny::tags$code("rxs2tria")
   )
 }
 
-#' Read an object from the global environment by name
-#'
-#' Supports plain names (`my_df`), list element access (`obj$element`),
-#' and bracket notation (`obj[['element']]`).
-#'
-#' @param var_name Character string identifying the object
-#' @param envir Environment of the object (default: .GlobalEnv)
-#' @return The object itself
-get_from_env <- function(var_name, envir = .GlobalEnv) {
-  var_name <- trimws(var_name)
-
-  # plain name
-  # may contain letters, numbers, . and _, but not starting with _ or number
-  if (grepl("^[a-zA-Z.][a-zA-Z0-9._]*$", var_name)) {
-    return(get(var_name, envir = envir))
+#' Read the source objects from files
+#' @param path_rings Path to the rings file
+#' @param path_meta Path to the images metadata file: a QWAmetadata
+#'   `.json(.gz)` or a QWAimages `.csv(.gz)` file, or `NULL`
+#' @param path_prf Path to the sector profile file, or `NULL`
+#' @return A list of the source objects: `data` (QWAdata with rings), `meta`
+#'   (QWAmetadata or QWAimages) and `profile` (QWAprofile), `NULL` if absent
+read_input_files <- function(path_rings, path_meta = NULL, path_prf = NULL) {
+  if (!shiny::isTruthy(path_rings)) {
+    stop("Choose a folder with a rings file (..._QWArings.csv(.gz)).", call. = FALSE)
   }
-
-  # obj$element format
-  # valid name + '$' + valid name (same rules as above)
-  pattern1 <- "^([a-zA-Z.][a-zA-Z0-9._]*)\\$([a-zA-Z.][a-zA-Z0-9._]*)$"
-  if (grepl(pattern1, var_name)) {
-    obj_name <- sub(pattern1, "\\1", var_name)
-    element_name <- sub(pattern1, "\\2", var_name)
-    return(get(obj_name, envir = envir)[[element_name]])
+  meta <- NULL
+  if (shiny::isTruthy(path_meta)) {
+    meta <- if (grepl("\\.json(\\.gz)?$", path_meta, ignore.case = TRUE)) {
+      rxs2tria::read_QWAmetadata(path_meta)
+    } else {
+      rxs2tria::read_QWAimages(path_meta)
+    }
   }
-
-  # obj[['element']] or obj[["element"]] format
-  # valid name + '[[' + quote (single or double) + valid name + same quote + ']]'
-  # \\2 is backreference to the quote type (second group)
-  pattern2 <- "^([a-zA-Z.][a-zA-Z0-9._]*)\\[\\[(['\"])([a-zA-Z.][a-zA-Z0-9._]*)\\2\\]\\]$"
-  if (grepl(pattern2, var_name)) {
-    obj_name <- sub(pattern2, "\\1", var_name)
-    element_name <- sub(pattern2, "\\3", var_name)
-    return(get(obj_name, envir = envir)[[element_name]])
-  }
-
-  stop("Unrecognized variable name format: ", var_name)
+  list(
+    data = rxs2tria::read_QWAdata(file_rings = path_rings),
+    meta = meta,
+    profile = if (shiny::isTruthy(path_prf)) rxs2tria::read_QWAprofile(path_prf)
+  )
 }
 
-#' Get input data objects from global environment
-#' @param name_prf Name of profile data frame object in global environment
-#' @param name_rings Name of rings data frame object in global environment
-#' @param name_rxsmeta Name of rxsmeta data frame object in global environment
-#' @return A named list with three data frames: prf_data_in, rings_data_in,
-#' rxsmeta_data_in
-load_data_env <- function(name_prf, name_rings, name_rxsmeta,
-                          specs = input_specs){
-  if (is.na(name_prf) || name_prf == "") {
+# preselected files of a folder (cf. rxs2tria:::find_qwa_files()): of the
+# dataset prefixes with rings, the one with the most file types (then the
+# newest), or the given one (key, "" for no prefix); its newest file per type,
+# a QWAmetadata before a QWAimages file (NA if none)
+preselect_files <- function(qwa_files, key = NULL) {
+  files <- qwa_files |>
+    dplyr::mutate(
+      key = dplyr::coalesce(.data$prefix, ""),
+      kind = dplyr::if_else(.data$type %in% c("metadata", "images"), "meta", .data$type)
+    ) |>
+    dplyr::filter(.data$kind %in% c("rings", "meta", "profile"))
+  if (is.null(key) && any(files$kind == "rings")) {
+    best <- files |>
+      dplyr::group_by(.data$key) |>
+      dplyr::filter(any(.data$kind == "rings")) |>
+      dplyr::summarise(n_kinds = dplyr::n_distinct(.data$kind), newest = max(.data$mtime)) |>
+      dplyr::arrange(dplyr::desc(.data$n_kinds), dplyr::desc(.data$newest))
+    key <- best$key[1]
+  }
+  sel <- files |>
+    dplyr::filter(.data$key %in% .env$key) |>
+    dplyr::arrange(.data$type != "metadata", dplyr::desc(.data$mtime))
+  purrr::map(c(rings = "rings", meta = "meta", profile = "profile"),
+             \(k) sel$file[sel$kind == k][1])
+}
+
+#' Get the working data frames of the app from the source objects
+#' @param src List of the source objects (cf. `read_input_files()`)
+#' @return A named list with three data frames: prf_data, rings_data,
+#' rxsmeta_data
+prepare_input <- function(src, specs = input_specs){
+  if (is.null(src$profile)) {
     prf_data_in <- NULL
   } else {
-    prf_data_in <- get_from_env(name_prf)
+    if (attr(src$profile, "profile_type") != "sector") {
+      stop("The flags app shows sector profiles only, the profile is a band profile.",
+           call. = FALSE)
+    }
+    prf_data_in <- src$profile
 
     prf_cols <- split(names(specs$prf_data$req_cols),
                       specs$prf_data$req_cols)
@@ -137,7 +152,7 @@ load_data_env <- function(name_prf, name_rings, name_rxsmeta,
                     dplyr::where(is.numeric) & !dplyr::ends_with("_N"))
   }
 
-  rings_data_in <- get_from_env(name_rings)
+  rings_data_in <- src$data$rings
 
   rings_cols <- split(names(specs$rings_data$req_cols),
                       specs$rings_data$req_cols)
@@ -150,10 +165,13 @@ load_data_env <- function(name_prf, name_rings, name_rxsmeta,
       dplyr::across(dplyr::any_of(rings_cols[['l']]), as.logical)
     )
 
-  if (is.na(name_rxsmeta) || name_rxsmeta == "") {
+  if (is.null(src$meta)) {
     rxsmeta_data_in <- NULL
   } else {
-    rxsmeta_data_in <- get_from_env(name_rxsmeta)
+    rxsmeta_data_in <- if (inherits(src$meta, "QWAmetadata")) src$meta$images else src$meta
+    if (nrow(rxsmeta_data_in) == 0) {
+      stop("The images metadata has no images.", call. = FALSE)
+    }
 
     rxsmeta_cols <- split(names(specs$rxsmeta_data$req_cols),
                           specs$rxsmeta_data$req_cols)
@@ -181,101 +199,6 @@ load_data_env <- function(name_prf, name_rings, name_rxsmeta,
     if ("site_label" %in% names(rxsmeta_data_in) & all(is.na(rxsmeta_data_in$site_label))) rxsmeta_data_in$site_label <- NULL 
     if ("species_code" %in% names(rxsmeta_data_in) & all(is.na(rxsmeta_data_in$species_code))) rxsmeta_data_in$species_code <- NULL 
 
-  }
-
-  return(
-    setNames(
-      list(prf_data_in, rings_data_in, rxsmeta_data_in),
-      c("prf_data", "rings_data", "rxsmeta_data")
-    )
-  )
-}
-
-#' Read input data frames from csv files
-#' @param path_prf Path to profile data csv file
-#' @param path_rings Path to rings data csv file
-#' @param path_rxsmeta Path to the images metadata file. Either a QWAmetadata
-#'   `.json(.gz)` file (the `$images` component is extracted) or a QWAimages
-#'   `.csv` file.
-#' @param name_rxsmeta Original file name of `path_rxsmeta`, used to detect the
-#'   file type (JSON vs CSV) when `path_rxsmeta` is an extension-less temp file
-#'   from a Shiny upload. Defaults to `path_rxsmeta`.
-#' @return A named list with three data frames: prf_data, rings_data,
-#' rxsmeta_data
-load_data_csv <- function(path_prf, path_rings, path_rxsmeta,
-                          name_rxsmeta = NULL,
-                          specs = input_specs){
-  if (is.null(path_prf) || is.na(path_prf) || path_prf == "") {
-    prf_data_in <- NULL
-  } else {
-    # NOTE: col_types enforces existence and correct type or required cols
-    prf_data_in <- vroom::vroom(path_prf,
-                                col_types = specs$prf_data$req_cols)
-
-    # remove any of the count columns (except sector_n),
-    # keep only required and measurements (assumed numeric)
-    prf_data_in <- prf_data_in |>
-      dplyr::select(dplyr::all_of(names(specs$prf_data$req_cols)),
-                    dplyr::where(is.numeric) & !dplyr::ends_with("_N"))
-  }
-
-  # types for the required columns present; missing ones are reported in
-  # validate_input_dfs()
-  rings_header <- names(vroom::vroom(path_rings, n_max = 0, show_col_types = FALSE))
-  rings_types <- specs$rings_data$req_cols
-  rings_data_in <- vroom::vroom(path_rings,
-                                col_types = rings_types[names(rings_types) %in% rings_header],
-                                guess_max = 1000)
-
-  if (is.null(path_rxsmeta) || is.na(path_rxsmeta) || path_rxsmeta == "") {
-    rxsmeta_data_in <- NULL
-  } else {
-    # accept either the QWAmetadata JSON (extract its $images component) or a
-    # plain QWAimages CSV, detected from the original file name where available
-    ref_name <- if (is.null(name_rxsmeta) || is.na(name_rxsmeta)) {
-      path_rxsmeta
-    } else {
-      name_rxsmeta
-    }
-    if (grepl("\\.json(\\.gz)?$", ref_name, ignore.case = TRUE)) {
-      meta <- jsonlite::read_json(path_rxsmeta, simplifyVector = TRUE)
-      if (is.null(meta$images) || !is.data.frame(meta$images) ||
-          nrow(meta$images) == 0) {
-        stop("The uploaded QWAmetadata JSON does not contain a non-empty ",
-             "'images' component.")
-      }
-      rxsmeta_data_in <- tibble::as_tibble(meta$images)
-      rxsmeta_data_in$image_label <- as.character(rxsmeta_data_in$image_label)
-    } else {
-      rxsmeta_data_in <- vroom::vroom(
-        path_rxsmeta, col_types = specs$rxsmeta_data$req_cols
-      )
-    }
-    # backwards-compatibility renames (mirrors read_QWAmetadata()/read_QWAimages())
-    rxsmeta_data_in <- rxsmeta_data_in |>
-      dplyr::rename(dplyr::any_of(c(
-        cluster_dbl_cwt_threshold = 'dbl_cwt_threshold',
-        opposite_cwt_ratio_limit = 'maxrel_opp_cwt',
-        relwidth_cwt_integration = 'relwidth_cwt_window',
-        meas_created_at = 'rxs_created_at',
-        img_comment = 'comment'
-      )))
-    # NOTE: force correct type for optional cols as well
-    rxsmeta_cols <- split(names(specs$rxsmeta_data$opt_cols),
-                          specs$rxsmeta_data$opt_cols)
-    rxsmeta_data_in <- rxsmeta_data_in |>
-      # dplyr::select(dplyr::all_of(names(specs$rxsmeta_data$req_cols)),
-      #               dplyr::any_of(names(specs$rxsmeta_data$opt_cols))) |>
-      dplyr::mutate(
-        dplyr::across(dplyr::any_of(rxsmeta_cols[['c']]), as.character),
-        dplyr::across(dplyr::any_of(rxsmeta_cols[['i']]), as.integer),
-        dplyr::across(dplyr::any_of(rxsmeta_cols[['l']]), as.logical)
-      )
-    
-    # drop all NA columns for species and site
-    if ("site_label" %in% names(rxsmeta_data_in) & all(is.na(rxsmeta_data_in$site_label))) rxsmeta_data_in$site_label <- NULL 
-    if ("species_code" %in% names(rxsmeta_data_in) & all(is.na(rxsmeta_data_in$species_code))) rxsmeta_data_in$species_code <- NULL 
-    
   }
 
   return(
@@ -654,46 +577,3 @@ save_ring_edits <- function(out, settings) {
   )
 }
 
-# # helper function to update the ring editor card inputs (radiobuttons and
-# # checkboxes of the current ring flags) given selected ring data
-# update_ring_editor_inputs <- function(saved_flags, session){
-#   # update exclude_issues radio buttons
-#   updateRadioButtons(session, "sel_exclude",
-#                      selected = ifelse(saved_flags$exclude_issues, "yes", "no"))
-#
-#   # if exclude_issues is TRUE, show affected_tissue radio buttons and set value
-#   shinyjs::toggle(id = "sel_affected", condition = saved_flags$exclude_issues)
-#   if (saved_flags$exclude_issues) {
-#     updateRadioButtons(session, "sel_affected",
-#                        selected = ifelse(is.na(saved_flags$affected_tissue),
-#                                          "NA", saved_flags$affected_tissue))
-#   }
-#
-#   # update the flag checkboxes for the different categories
-#   sel_disc_flags <- saved_flags %>%
-#     dplyr::select(dplyr::all_of(unname(discrete_features)))
-#   sel_disc_flags <- names(sel_disc_flags)[sel_disc_flags[1,] == TRUE]
-#   updateCheckboxGroupInput(session, "sel_discrete",
-#                            selected = sel_disc_flags)
-#
-#   sel_disq_flags <- saved_flags %>%
-#     dplyr::select(dplyr::all_of(unname(disqual_issues)))
-#   sel_disq_flags <- names(sel_disq_flags)[sel_disq_flags[1,] == TRUE]
-#   updateCheckboxGroupInput(session, "sel_disqual",
-#                            selected = sel_disq_flags)
-#
-#   sel_tech_issues <- saved_flags %>%
-#     dplyr::select(dplyr::all_of(unname(technical_issues)))
-#   sel_tech_issues <- names(sel_tech_issues)[sel_tech_issues[1,] == TRUE]
-#   updateCheckboxGroupInput(session, "sel_technical_exact",
-#                            selected = sel_tech_issues)
-#
-#   sel_other_issues <- saved_flags %>%
-#     dplyr::select(dplyr::all_of(unname(other_issues)))
-#   sel_other_issues <- names(sel_other_issues)[sel_other_issues[1,] == TRUE]
-#   updateCheckboxGroupInput(session, "sel_other_iss",
-#                            selected = sel_other_issues)
-#
-#   updateTextAreaInput(session, "sel_comment",
-#                       value = saved_flags$comment)
-# }
