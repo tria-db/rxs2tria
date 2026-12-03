@@ -350,8 +350,9 @@ write_QWAimages <- function(x, file, compress = FALSE, overwrite = TRUE,
     file <- paste0(file, ".gz")
   
   checkmate::assert_path_for_output(file, overwrite = overwrite)
+  check_qwa_file_name(file, "images")
   x_out <- prepare_write(x, attr(x, "roxas_version"), drop_empty)
-  vroom::vroom_write(x_out, file, delim = ",", na = "")
+  write_replace(file, \(f) vroom::vroom_write(x_out, f, delim = ",", na = ""))
   cli::cli_inform(c("v" = "QWAimages written to {.file {file}}"))
   invisible(file)
 }

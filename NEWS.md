@@ -1,6 +1,7 @@
 # rxs2tria (development version)
 
-* `write_QWAdata()` writes only the components given by `file_cells`/`file_rings`, mirroring `read_QWAdata()`; with `dir`, it writes the components present in `x`.
+* `write_QWAdata()` writes only the components given by `file_cells`/`file_rings`, mirroring `read_QWAdata()`; with `dir`, it writes the components present in `x`. It aborts on characters not allowed in file names; `read_QWAdata(dir =)` only reads files named `[{dataset_name}_]QWAcells/QWArings.csv(.gz)`, matching `dataset_name` exactly.
+* The `write_*()` functions inform when a file name does not follow `[{dataset_name}_]QWA{type}...` (not found when loading by folder), and replace existing files only once the new file is complete.
 * extended validation in `check_` functions: $authors ORCID duplicates and digit check, license "other" info, additional components, negatvie values in QWAdata
 * get_roxas_files() and compile_supplementary() now handle all ROXAS (AI)-supported image formats for the original images.
 * Fewer messages: lossless type conversions are no longer reported. `collect_raw_data()` reports images with missing cells or rings data in one warning. `check_QWAimages()` warns on images without settings or image file data and on missing or invalid `spatial_resolution`/`outmost_year`, the settings used in the data processing.

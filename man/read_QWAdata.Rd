@@ -12,16 +12,18 @@ read_QWAdata(
 )
 }
 \arguments{
-\item{dir}{Directory to search for cells and rings files. Both are read if
-found; if one is missing, a warning is issued and that component is
-omitted. Mutually exclusive with \code{file_cells}/\code{file_rings}.}
+\item{dir}{Directory to search for files named
+\verb{[\{dataset_name\}_]QWAcells.csv(.gz)} and
+\verb{[\{dataset_name\}_]QWArings.csv(.gz)} (as written by \code{\link[=write_QWAdata]{write_QWAdata()}}).
+Both are read if found; if one is missing, a warning is issued and that
+component is omitted. Mutually exclusive with \code{file_cells}/\code{file_rings}.}
 
 \item{file_cells, file_rings}{Explicit paths to the cells and rings CSV
 files. Either or both may be given; the omitted component is \code{NULL} in
 the returned \link{QWAdata} object. Mutually exclusive with \code{dir}.}
 
-\item{dataset_name}{Optional string to disambiguate when multiple matching
-files are found in \code{dir}.}
+\item{dataset_name}{Prefix of the file names in \code{dir} (as in
+\code{\link[=write_QWAdata]{write_QWAdata()}}), to choose between several datasets in \code{dir}.}
 }
 \value{
 A \link{QWAdata} object.

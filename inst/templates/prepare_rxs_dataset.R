@@ -66,10 +66,11 @@ rxs_images <- build_QWAimages(df_structure, df_settings)
 rm(df_structure, df_settings)
 
 # To save the QWAimages object to a file for later, use:
-# write_QWAimages(rxs_images, "path/to/output_data/example_dataset_QWAimages.csv.gz")
+path_out <- "path/to/output_data/"
+write_QWAimages(rxs_images, paste0(path_out, "example_dataset_QWAimages.csv.gz"))
 
 # and read it in again
-# rxs_images <- read_QWAimages("path/to/output_data/example_dataset_QWAimages.csv.gz")
+# rxs_images <- read_QWAimages(paste0(path_out, "example_dataset_QWAimages.csv.gz"))
 
 # ------------------------------------------------------------------------------
 # Step 3b: Additional metadata (for TRIA submission)
@@ -86,7 +87,7 @@ launch_metadata_app()
 
 # After exporting the completed QWAmetadata and closing the Shiny app, you may
 # read it in your R session with (not required for the steps below):
-# QWA_meta <- read_QWAmetadata("path/to/output_data/example_dataset_QWAmetadata.json")
+# QWA_meta <- read_QWAmetadata(paste0(path_out, "example_dataset_QWAmetadata.json"))
 
 # ------------------------------------------------------------------------------
 # Step 4: Read and clean the measurement data
@@ -115,7 +116,6 @@ QWA_data <- complete_QWAdata(QWA_data, rxs_images)
 # QWAdata are saved to two (compressed) csv files with the naming convention
 # "{dataset_name}_QWAcells.csv(.gz)" and "{dataset_name}_QWArings.csv(.gz)"
 # though explicit file names may also be provided (see ?write_QWAdata).
-path_out <- "path/to/output_data"
 dataset_name <- "example_dataset"
 write_QWAdata(QWA_data, dir = path_out, dataset_name = dataset_name)
 
@@ -158,8 +158,8 @@ prf_sector <- calculate_sector_profiles(QWA_data,
 # (see ?calculate_sector_profiles).
 
 # QWAprofile objects can be written to and read from (compressed) .csv files:
-# write_QWAprofile(prf_sector, "path/to/output_data/example_dataset_QWAprofile_sector5.csv.gz")
-# prf_sector <- read_QWAprofile("path/to/output_data/example_dataset_QWAprofile_sector5.csv.gz")
+write_QWAprofile(prf_sector, paste0(path_out, "example_dataset_QWAprofile_sector5.csv.gz"))
+# prf_sector <- read_QWAprofile(paste0(path_out, "example_dataset_QWAprofile_sector5.csv.gz"))
 
 
 # ------------------------------------------------------------------------------
@@ -185,7 +185,7 @@ flags_out <- launch_flags_app()
 # To update the rings data with the returned edits, or read them from file:
 # QWA_data$rings <- flags_out$rings
 # QWA_data$rings <- read_QWAdata(
-#   file_rings = "path/to/output_data/example_dataset_edited_QWArings.csv")$rings
+#   file_rings = paste0(path_out, "example_dataset_edited_QWArings.csv"))$rings
 # Save the edits to files:
 # write_QWAdata(QWA_data, dir = path_out, dataset_name = dataset_name, overwrite = TRUE)
 
@@ -245,7 +245,7 @@ suppl_res <- compile_supplementary(path_in, rxs_images = rxs_images)
 # or rxs_images = QWA_meta$images
 
 suppl_res # review status "review" rows, make edits where needed, then (re-)compile
-vroom::vroom_write(suppl_res, "path/to/output_data/example_dataset_supplementary_files.csv",
+vroom::vroom_write(suppl_res, paste0(path_out, "example_dataset_supplementary_files.csv"),
                    delim = ",", na = "")
 
 # ------------------------------------------------------------------------------
@@ -255,7 +255,7 @@ vroom::vroom_write(suppl_res, "path/to/output_data/example_dataset_supplementary
 # metadata app and any edits in the flags app). Each check warns about issues
 # the TRIA admins would ask you to fix and returns TRUE if none were found;
 # with strict = TRUE, it aborts on the first issue instead.
-QWA_meta <- read_QWAmetadata("path/to/output_data/example_dataset_QWAmetadata.json")
+QWA_meta <- read_QWAmetadata(paste0(path_out, "example_dataset_QWAmetadata.json"))
 QWA_data <- read_QWAdata(dir = path_out, dataset_name = dataset_name)
 
 check_QWAmetadata(QWA_meta) # includes the images, see ?check_QWAimages
