@@ -31,7 +31,9 @@ ui <- bslib::page_navbar(
       # for the resizable plot container
       shiny::tags$script(src = "js/plot_resize.js"),
       # for the unsaved changes indicator
-      shiny::tags$script(src = "js/unsaved.js")
+      shiny::tags$script(src = "js/unsaved.js"),
+      # Enter in the shinyFiles "new folder" input
+      shiny::tags$script(src = "js/shinyfiles_fix.js")
     )
   ),
 
