@@ -1,11 +1,14 @@
 # rxs2tria (development version)
 
-* `write_QWAdata()` writes only the components given by `file_cells`/`file_rings`, mirroring `read_QWAdata()`; with `dir`, it writes the components present in `x`.
-* extended validation in `check_` functions: $authors ORCID duplicates and digit check, license "other" info, additional components, negatvie values in QWAdata
-* get_roxas_files() and compile_supplementary() now handle all ROXAS (AI)-supported image formats for the original images, and prioritize them in same order.
-* Fewer messages: lossless type conversions are no longer reported; `collect_raw_data()` reports images with missing cells or rings data in one warning.
-* `check_QWAimages()` warns on images without settings or image file data and on missing or invalid `spatial_resolution`/`outmost_year`, the settings used in the data processing.
-* New image schema `colType`s `settings` and `image_meta`.
+* `write_QWAdata()` writes only the components given by `file_cells`/`file_rings`, mirroring `read_QWAdata()`; with `dir`, it writes the components present in `x`. It aborts on characters not allowed in file names; `read_QWAdata(dir =)` only reads files named `[{dataset_name}_]QWAcells/QWArings.csv(.gz)`, matching `dataset_name` exactly.
+* The `write_*()` functions inform when a file name does not follow `[{dataset_name}_]QWA{type}...` (not found when loading by folder).
+* extended validation in `check_` functions: $authors ORCID duplicates and digit check, license "other" info, additional components, negative values in QWAdata, inconsistent duplicate-ring flags in QWAdata$rings.
+* get_roxas_files() and compile_supplementary() now handle all ROXAS (AI)-supported image formats for the original images.
+* Fewer messages: lossless type conversions are no longer reported and duplicate warnings are grouped into one with affected entries listed. `check_QWAimages()` warns on images without settings or image file data and on missing or invalid `spatial_resolution`/`outmost_year`, the settings used in the data processing.
+* Flags app: species and site filters are multi-select, adjust to each other, and empty means all. The annotated image opens even when the original image is missing, preferred image type can be set. Refuses to load invalid QWA objects, as well as rings missing automatic flags, and images metadata not covering all rings images.
+* Flags app: new layout and theme (resizable plot, scrolling legend, column widths fitted to the window); column selection with flagged counts; unsaved-changes indicator, "Save" / "Save as…" and "Close app".
+* `launch_flags_app(data, meta, profile, dir)` offers the given objects as input, replacing loading by object names in the app; loading from files is by folder. The save dialog writes the components of the dataset (rings, cells, images metadata, profile) to a folder, and closing the app returns `list(data, meta, profile)` with the edits.
+* Docs: new article `vignette("update-combine")` for updating and combining data; `vignette("QWAdata")` lists all cells and rings columns from the schemas.
 
 # rxs2tria 0.1.4
 

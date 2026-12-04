@@ -1,14 +1,32 @@
-# GLOBAL OPTIONS -----------
-options(shiny.maxRequestSize = 100 * 1024^2)  # Set limit to 500 MB
+# APP STATE -----------
+# shared by all sessions (browser windows) of an app run, cf. the closing logic
+# in flags_server.R: data_session is the token of the only session allowed to
+# hold data; n_open and n_started count the open and ever started sessions (a
+# page reload starts a new session); running is FALSE once this app run
+# stopped, so that a pending stop cannot hit an app launched shortly after in
+# the same R session
+app_state <- new.env()
+app_state$data_session <- NULL
+app_state$n_open <- 0L
+app_state$n_started <- 0L
+app_state$running <- TRUE
+shiny::onStop(function() app_state$running <- FALSE)
 
 # COLORS ------------------
-# define color range
-prim_col <- "#006268"
-sec_col <- "#69004F"
-tert_col <- "#00206E"
-prim_col_grad <- c("#338585", "#66A3A3", "#99C2C2", "#CCE0E0", "#E6F0F0", "#F2F7F7")
-sec_col_grad <- c("#853270", "#A36794", "#C299B8", "#E0CCDB", "#F0E6ED", "#F7F2F6")
-tert_col_grad <- c("#324a85", "#6778a3", "#99a5c2", "#ccd2e0", "#e6e9f0", "#f2f4f7")
+# chrome palette, shared with TRIAhub (see DESIGN.md)
+prim_col <- "#006168"
+sec_col <- "#C42847"
+tert_col <- "#EE8434"
+dark_col <- "#000022"
+light_col <- "#f0f2f2"
+prim_col_grad <- c("#00393D", "#1c9f87", "#ebf7f7")
+sec_col_grad <- c("#55111F", "#EA99AA", "#FCEEF1")
+tert_col_grad <- c("#391B05", "#F4AD7B", "#F9DCC8")
+
+focus_ring <- sprintf("0 0 0 2px %s, 0 0 0 4px %s", light_col, prim_col)
+
+# data colours for plots and the flags table; never taken from the chrome ramps
+data_slate_grad <- c("#324a85", "#99a5c2", "#ccd2e0", "#e6e9f0")
 
 # create palette for plots
 #base_palette <- RColorBrewer::brewer.pal(8, "Dark2")
@@ -38,18 +56,21 @@ extend_palette <- function(palette, n, contrasting = TRUE) {
   full_palette
 }
 
-sample_depth_color <- tert_col
+sample_depth_color <- data_slate_grad[1]
 coverage_colorscale <- list(c(0, "#FED976"), c(1, prim_col))
+marker_in_plot_color <- "#e60000"
+marker_not_in_plot_color <- "#ff0099"
 
-default_bg_color <- tert_col_grad[4]
-hot_color_dupl <- prim_col_grad[3]
-hot_color_excl <- tert_col_grad[3]
-hot_color_iss1 <- tert_col_grad[4]
-hot_color_iss2 <- tert_col_grad[5]
+hot_header_color <- data_slate_grad[1]
+default_bg_color <- data_slate_grad[3]
+hot_color_dupl <- "#99C2C2"
+hot_color_excl <- data_slate_grad[2]
+hot_color_iss1 <- data_slate_grad[3]
+hot_color_iss2 <- data_slate_grad[4]
 
 sel_row_color <- "#ed4c4c"
-chosen_dupl_color <- prim_col_grad[2]
-warn_inv_color <- 'pink'
+chosen_dupl_color <- "#66A3A3"
+warn_inv_color <- "#FFC0CB"
 
 # BSLIB THEME ------------------
 # helper function to create the theme
@@ -72,12 +93,25 @@ create_theme <- function(
     primary   = prim_col,
     secondary = sec_col,
     info      = tert_col,
+    dark      = dark_col,
+    light     = light_col,
     font_scale = 0.8,
-    preset = "zephyr"
+    # the shiny preset fixes button and input text at 15px, unscaled;
+    # match the body text (font-size-base, 0.8rem with font_scale = 0.8)
+    "input-btn-font-size" = "0.8rem",
+    preset = "shiny"
   ) |>
   bslib::bs_add_variables(
-    "body-bg"         = prim_col_grad[5],
-    "focus-ring-color" = sec_col_grad[4]
+    "body-bg"          = light_col,
+    "body-color"       = dark_col,
+    # focus: 2px ring with a 2px gap, inherited by inputs, selects,
+    # selectize and sliders
+    "focus-ring-color"             = prim_col,
+    "focus-ring-box-shadow"        = focus_ring,
+    "form-select-focus-box-shadow" = focus_ring,
+    "input-focus-border-color"     = prim_col_grad[2],
+    "data-slate"                   = hot_header_color,
+    "data-invalid"                 = warn_inv_color
   ) |>
   add_gradient_vars("prim-col-grad", prim_col_grad) |>
   add_gradient_vars("sec-col-grad", sec_col_grad) |>
@@ -136,8 +170,59 @@ other_issues <- c(
   "Other issues" = "other_disqual"
 )
 
+# flag column groups in the columns modal
+flag_col_groups <- list(
+  sel_cols_issues = list(label = "Compromising issues",
+                         choices = c(disqual_issues, technical_issues, other_issues)),
+  sel_cols_features = list(label = "Discrete features", choices = discrete_features)
+)
+
 all_flags <- unname(c(discrete_features, disqual_issues,
                       technical_issues, other_issues))
+
+# image files to open: labels, types per roxas version (fallback order),
+# filename patterns after org_img_name (cf. resource_types.csv);
+# "original" is $fname_image
+image_types <- c(
+  annotated = "Annotated", annotated_twin = "Annotated twin",
+  annotated_cells = "Annotated cells", original = "Original"
+)
+image_types_rv <- list(
+  roxas = c("annotated", "annotated_twin", "annotated_cells", "original"),
+  roxas_ai = c("annotated", "original")
+)
+image_type_patterns <- c(
+  annotated = "_annotated\\.(jpe?g|png)$",
+  annotated_twin = "_annotated_twin\\.jpe?g$",
+  annotated_cells = "_annotated_cells\\.jpe?g$"
+)
+
+# first existing image file of the given types, in order;
+# returns list(file, type) or NULL
+find_image_file <- function(base_path, org_img_name, image_path, types) {
+  name_esc <- stringr::str_escape(org_img_name)
+  for (type in types) {
+    file <- if (type == "original") {
+      image_path[!is.na(image_path) & file.exists(image_path)]
+    } else {
+      list.files(base_path, full.names = TRUE, ignore.case = TRUE,
+                 pattern = paste0("^", name_esc, image_type_patterns[[type]]))
+    }
+    if (length(file) > 0) return(list(file = file[1], type = type))
+  }
+  NULL
+}
+
+# number of rings flagged TRUE per flag column; columns not in df count as 0
+count_flagged <- function(df, flags = all_flags) {
+  present <- intersect(flags, names(df))
+  n <- stats::setNames(integer(length(flags)), flags)
+  n[present] <- vapply(df[present], \(x) sum(x, na.rm = TRUE), integer(1))
+  n
+}
+
+# automatic ring flags, set by rxs2tria::complete_QWAdata()
+auto_flags <- rxs2tria:::schema_cols("rings", "flag")
 
 input_specs <- list(
   prf_data = list(
@@ -147,19 +232,12 @@ input_specs <- list(
   ),
   rings_data = list(
     req_cols = c(woodpiece_label = "c", slide_label = "c", image_label = "c",
-                 year = "i", incomplete_ring = "l", missing_ring = "l",
-                 duplicate_ring = "l", exclude_dupl = "l", exclude_issues = "l"),
+                 year = "i", setNames(rep("l", length(auto_flags)), auto_flags)),
     opt_cols = c(
       # any of the quality flag columns (e.g. if data was previously edited in app)
       setNames(rep("l", length(all_flags)), all_flags),
       affected_tissue = "c", comment = "c")
     # plus any numeric columns to considered as measurements -> see below
-  ),
-  rxsmeta_data = list(
-    req_cols = c(image_label = "c"),
-    opt_cols = c(woodpiece_label = "c",
-                 species_code = "c", site_label = "c", img_comment = "c", comment_handled = "l",
-                 fname_image = "c", fname_annotated = "c", fname_annotated_twin = "c")
   )
 )
 
@@ -177,12 +255,29 @@ label_with_tt <- function(label_text, tooltip_text,
   )
 }
 
+# small button for the workbench card headers (see .btn-bench in
+# custom-theme.scss), icon-only unless a label is given; the tooltip also
+# serves as accessible name
+bench_button <- function(id, icon, tooltip, label = NULL) {
+  bslib::tooltip(
+    shiny::actionButton(
+      id, label,
+      icon = shiny::icon(icon),
+      class = "btn-sm btn-bench",
+      `aria-label` = tooltip
+    ),
+    tooltip,
+    placement = "bottom" # not beside, where it would cover the next button
+  )
+}
+
 # wrapper for an error message
 show_error_modal <- function(title, message) {
   if (shiny::isRunning()) {
     shiny::showModal(shiny::modalDialog(
       title = title,
-      message,
+      # keep the line breaks of the message (cli bullets and hints)
+      shiny::div(message, style = "white-space: pre-line;"),
       easyClose = TRUE,
       footer = NULL
     ))
@@ -194,10 +289,19 @@ show_error_modal <- function(title, message) {
 # wrapper for a warning notification
 show_warning_notification <- function(message) {
   if (shiny::isRunning()) {
-    shiny::showNotification(message, type = "warning")
+    # keep the line breaks of the message (cli bullets and hints)
+    shiny::showNotification(shiny::div(message, style = "white-space: pre-line;"),
+                            type = "warning")
   } else {
     message(sprintf("[WARNING] %s", message))
   }
+}
+
+# log a caught condition to the console (history of the app's errors and
+# warnings, with cli formatting)
+log_condition <- function(type, title, cnd) {
+  message(format(Sys.time(), "%H:%M:%S"), " [flags app] ", type, ": ", title, "\n",
+          conditionMessage(cnd))
 }
 
 # Safely try to run a given expression without crashing the app
@@ -215,13 +319,17 @@ safe_block <- function(expr,
     withCallingHandlers(
       expr,
       warning = function(w) {
-        show_warning_notification(paste(warn_message, w$message))
+        log_condition("Warning", warn_message, w)
+        # full message: for cli warnings, w$message is only the first line
+        show_warning_notification(paste(warn_message, cli::ansi_strip(conditionMessage(w))))
         rlang::cnd_muffle(w) # muffle warnings so they don't propagate up
       }
     ),
     error = function(e) {
       if (!inherits(e, "modal_shown")) {
-        show_error_modal(err_title, paste(err_message, e$message))
+        log_condition("Error", err_title, e)
+        # full message: for cli errors, e$message is only the first line
+        show_error_modal(err_title, paste(err_message, cli::ansi_strip(conditionMessage(e))))
         e <- structure(e, class = c("modal_shown", class(e)))
       }
       if (propagate_err) {

@@ -4,8 +4,36 @@
 \alias{launch_flags_app}
 \title{Launch the ring flags Shiny app}
 \usage{
-launch_flags_app()
+launch_flags_app(data = NULL, meta = NULL, profile = NULL, dir = NULL)
+}
+\arguments{
+\item{data}{Optional \link{QWAdata} object with rings, to open the app with
+(the cells, if present, are not shown, only kept to save them).}
+
+\item{meta}{Optional \link{QWAimages} or \link{QWAmetadata} object of the images
+(filters, image files, image comments). Requires \code{data}.}
+
+\item{profile}{Optional sector \link{QWAprofile}. Requires \code{data}.}
+
+\item{dir}{Folder to save to; defaults to the working directory.}
+}
+\value{
+Invisibly, a list of the data loaded last: \code{data}, a \link{QWAdata}
+object with the rings with the ring flags and, if passed in \code{data}, the
+cells (else \code{NULL}); \code{meta}, the \link{QWAimages} or \link{QWAmetadata} object as
+loaded, with the \code{comment_handled} column if image comments were
+reviewed (\code{NULL} if none loaded); \code{profile}, the \link{QWAprofile} as loaded
+(or \code{NULL}). \code{NULL} if no data was loaded. Update the rings in R with
+\code{QWA_data$rings <- out$data$rings}.
 }
 \description{
-Launch the ring flags Shiny app
+The app asks for the input data on start: the objects given in \code{data},
+\code{meta} and \code{profile}, files, or the example data. Only one window of the
+app can hold data.
+}
+\details{
+The app returns the edited data when it is quit with "Quit app" or by
+closing the browser tab. Assign the result to keep it, or use \code{.Last.value}
+straight after the app quits. Saving to file in the app keeps the edits if the
+app or the R session stops otherwise.
 }

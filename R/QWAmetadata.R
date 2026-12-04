@@ -671,7 +671,7 @@ complete_QWAmetadata <- function(x) {
 #' @param drop_empty If `TRUE` (default), optional fields filled in the Shiny
 #'   apps (`colType` `"meta_input"` or `"qc_input"`) that are empty in all rows
 #'   of a component are not written. Fields required under a condition (e.g.
-#'   `embargoed_until` for restricted datasets) are kept where it applies.
+#'   `embargoed_until` for restricted datasets) are always kept.
 #' @returns The output file path, invisibly.
 #' @seealso [read_QWAmetadata()]
 #' @export
@@ -697,14 +697,17 @@ write_QWAmetadata <- function(x, file, compress = FALSE, overwrite = TRUE,
   }
   x <- purrr::compact(x) # absent components are not written
 
-  if (compress){
-    write(
-      jsonlite::toJSON(x, na = "null", POSIXt = "ISO8601", digits = NA),
-      gzfile(file)
-    )
-  } else {
-    jsonlite::write_json(x, file, na = "null", POSIXt = "ISO8601", digits = NA, pretty = TRUE)
-  }
+  check_qwa_file_name(file, "metadata")
+  write_replace(file, \(f) {
+    if (compress) {
+      write(
+        jsonlite::toJSON(x, na = "null", POSIXt = "ISO8601", digits = NA),
+        gzfile(f)
+      )
+    } else {
+      jsonlite::write_json(x, f, na = "null", POSIXt = "ISO8601", digits = NA, pretty = TRUE)
+    }
+  })
   
   cli::cli_inform(c("v" = "QWAmetadata written to {.file {file}}"))
   invisible(file)

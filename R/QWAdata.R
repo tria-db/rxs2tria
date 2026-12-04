@@ -141,6 +141,30 @@ check_flags_na <- function(df_rings, strict = FALSE) {
   ), strict)
 }
 
+# duplicate-ring flags (complete_flags()): duplicate_ring where a woodpiece has
+# several rings rows in a year, exactly one of them with exclude_dupl FALSE,
+# else exclude_dupl FALSE; warns (abort with strict)
+#' @noRd
+check_duplicate_flags <- function(df_rings, strict = FALSE) {
+  if (!all(c("duplicate_ring", "exclude_dupl") %in% names(df_rings))) return(invisible(TRUE))
+  bad <- df_rings |>
+    dplyr::group_by(.data$woodpiece_label, .data$year) |>
+    dplyr::summarise(
+      ok = isTRUE(all(.data$duplicate_ring == (dplyr::n() > 1))) &&
+        sum(!.data$exclude_dupl, na.rm = TRUE) == 1,
+      .groups = "drop"
+    ) |>
+    dplyr::filter(!.data$ok)
+  if (nrow(bad) == 0) return(invisible(TRUE))
+
+  report_issue(c(
+    "!" = "{.field rings}: duplicate-ring flags inconsistent in {nrow(bad)} woodpiece-year{?s}:",
+    cli_truncated_list(paste(bad$woodpiece_label, bad$year)),
+    "i" = "{.field duplicate_ring} must be {.val TRUE} where a woodpiece has several rings rows in a year, and exactly one of them {.field exclude_dupl} {.val FALSE}.",
+    "i" = "Correct them, or drop {.field duplicate_ring} and {.field exclude_dupl} and rerun {.fn complete_QWAdata} (recomputes only these two)."
+  ), strict)
+}
+
 # ring years after outmost_year + 1 (incomplete outermost ring) warn (abort
 # with strict); images without outmost_year are reported (I), images not in
 # df_meta are skipped
@@ -853,7 +877,8 @@ check_QWAdata <- function(x, strict = FALSE, exclude_mode = NULL) {
   }
   if (!is.null(x$rings)) {
     ok <- c(ok, check_ring_years(x$rings, strict = strict),
-            check_flags_na(x$rings, strict))
+            check_flags_na(x$rings, strict),
+            check_duplicate_flags(x$rings, strict))
   }
   ok <- c(ok, check_cells_rings(x, strict))
 
@@ -903,6 +928,8 @@ write_QWAdata <- function(x, dir = NULL,
   validate_QWAdata(x)
   checkmate::assert_flag(drop_empty)
   checkmate::assert_flag(keep_derived)
+  # characters not allowed in file names (Windows)
+  checkmate::assert_string(dataset_name, pattern = '^[^/\\\\:*?"<>|]+$', null.ok = TRUE)
   use_dir <- !is.null(dir)
   any_files <- !is.null(file_cells) || !is.null(file_rings)
   if (use_dir == any_files) {
@@ -912,17 +939,9 @@ write_QWAdata <- function(x, dir = NULL,
 
   if (use_dir) {
     checkmate::assert_directory_exists(dir)
-    ext <- if (compress) ".csv.gz" else ".csv"
-    if (is.null(dataset_name)) {
-      base_cells <- "QWAcells"
-      base_rings <- "QWArings"
-    } else {
-      prefix <- gsub("[^[:alnum:]_-]", "_", dataset_name)
-      base_cells <- paste0(prefix, "_QWAcells")
-      base_rings <- paste0(prefix, "_QWArings")
-    }
-    if (!is.null(x$cells)) file_cells <- file.path(dir, paste0(base_cells, ext))
-    if (!is.null(x$rings)) file_rings <- file.path(dir, paste0(base_rings, ext))
+    ext <- if (compress) "csv.gz" else "csv"
+    if (!is.null(x$cells)) file_cells <- qwa_file_path(dir, "cells", ext, dataset_name)
+    if (!is.null(x$rings)) file_rings <- qwa_file_path(dir, "rings", ext, dataset_name)
   } else {
     if (!is.null(file_cells) && is.null(x$cells)) {
       cli::cli_abort("{.arg file_cells} is given, but {.arg x} has no cells.")
@@ -943,8 +962,9 @@ write_QWAdata <- function(x, dir = NULL,
   for (comp in names(files)) {
     df <- x[[comp]]
     if (!keep_derived) df <- df[setdiff(names(df), schema_cols(comp, "derived"))]
-    vroom::vroom_write(prepare_write(df, comp, drop_empty), files[[comp]],
-                       delim = ",", na = "")
+    check_qwa_file_name(files[[comp]], comp)
+    write_replace(files[[comp]], \(f) vroom::vroom_write(prepare_write(df, comp, drop_empty), f,
+                                                         delim = ",", na = ""))
     cli::cli_inform(c("v" = "{.field {comp}} written to {.file {files[[comp]]}}"))
   }
 
@@ -957,14 +977,16 @@ write_QWAdata <- function(x, dir = NULL,
 #' component (e.g. to avoid reading a large cells file when only rings are
 #' needed), provide only the corresponding `file_cells`/`file_rings` argument.
 #'
-#' @param dir Directory to search for cells and rings files. Both are read if
-#'   found; if one is missing, a warning is issued and that component is
-#'   omitted. Mutually exclusive with `file_cells`/`file_rings`.
+#' @param dir Directory to search for files named
+#'   `[{dataset_name}_]QWAcells.csv(.gz)` and
+#'   `[{dataset_name}_]QWArings.csv(.gz)` (as written by [write_QWAdata()]).
+#'   Both are read if found; if one is missing, a warning is issued and that
+#'   component is omitted. Mutually exclusive with `file_cells`/`file_rings`.
 #' @param file_cells,file_rings Explicit paths to the cells and rings CSV
 #'   files. Either or both may be given; the omitted component is `NULL` in
 #'   the returned [QWAdata] object. Mutually exclusive with `dir`.
-#' @param dataset_name Optional string to disambiguate when multiple matching
-#'   files are found in `dir`.
+#' @param dataset_name Prefix of the file names in `dir` (as in
+#'   [write_QWAdata()]), to choose between several datasets in `dir`.
 #' @returns A [QWAdata] object.
 #' @seealso [write_QWAdata()], [read_QWAprofile()]
 #' @export
@@ -978,30 +1000,34 @@ read_QWAdata <- function(dir = NULL, file_cells = NULL, file_rings = NULL,
   }
 
   if (use_dir) {
-    checkmate::assert_directory_exists(dir)
-    csv_files <- fs::dir_ls(fs::path_abs(dir), type = "file",
-                            regexp = "\\.csv(\\.gz)?$")
-
-    filter_candidates <- function(pattern) {
-      basenames <- fs::path_file(csv_files)
-      cands <- csv_files[grep(pattern, basenames)]
-      if (!is.null(dataset_name)) cands <- cands[grep(dataset_name, fs::path_file(cands))]
-      cands
+    qwa_files <- find_qwa_files(dir)
+    qwa_files <- qwa_files[qwa_files$type %in% c("cells", "rings"), ]
+    prefixes <- unique(stats::na.omit(qwa_files$prefix))
+    if (!is.null(dataset_name)) {
+      qwa_files <- qwa_files[qwa_files$prefix %in% dataset_name, ]
     }
 
-    resolve <- function(component, pattern) {
-      cands <- filter_candidates(pattern)
-      if (length(cands) > 1)
-        cli::cli_abort("Could not uniquely identify a {component} file in {.path {dir}} ({length(cands)} matches).")
-      if (length(cands) == 0) {
-        cli::cli_warn("No {component} file found in {.path {dir}}, skipping.")
-        return(NULL)
+    resolve <- function(component) {
+      cands <- qwa_files[qwa_files$type == component, ]
+      if (nrow(cands) > 1) {
+        cli::cli_abort(c(
+          "Could not uniquely identify a {component} file in {.path {dir}} ({nrow(cands)} matches).",
+          "i" = "Choose one with {.arg dataset_name}: {.val {unique(cands$prefix)}}"
+        ))
       }
-      cands
+      if (nrow(cands) == 1) cands$file
     }
 
-    file_cells <- resolve("cells", "cells")
-    file_rings <- resolve("rings", "rings")
+    file_cells <- resolve("cells")
+    file_rings <- resolve("rings")
+    if (is.null(file_cells) && is.null(file_rings)) {
+      cli::cli_abort(c(
+        "No cells or rings file found in {.path {dir}}.",
+        "i" = if (length(prefixes) > 0) "Available {.arg dataset_name}s: {.val {prefixes}}"
+      ))
+    }
+    if (is.null(file_cells)) cli::cli_warn("No cells file found in {.path {dir}}, skipping.")
+    if (is.null(file_rings)) cli::cli_warn("No rings file found in {.path {dir}}, skipping.")
   }
 
   rings <- NULL

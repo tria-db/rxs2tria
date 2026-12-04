@@ -51,37 +51,57 @@ to ensure and improve the quality of your submission.
 ## Launching the app
 
 ```{r launch}
-launch_flags_app()
+flags_out <- launch_flags_app(data = QWA_data, meta = rxs_images,
+                              profile = prf_sector, dir = path_out)
 ```
 
 This requires a number of Suggested packages (`bslib`, `collapse`,
 `htmlwidgets`, `plotly`, `reactable`, `rhandsontable`, `shiny`,
-`shinyjs`, `shinyvalidate`), which `rxs2tria` will prompt you to install if missing.
-
-*(screenshot: app opened with no data loaded)*
+`shinyFiles`, `shinyjs`, `shinyvalidate`), which `rxs2tria` will prompt
+you to install if missing.
 
 ### Providing input data
 
-Click **Load input data** in the sidebar and choose a source (from the
-current R environment, or from CSV/JSON files) for up to three inputs:
+The app takes up to three inputs:
 
-- **QWA rings data** (required): the `$rings` component of a `QWAdata`
-  object, i.e. `QWA_data$rings` from Step 4 in the workflow.
-- **Profile data** (optional): a sector `QWAprofile` object (Step 6a
-  of the workflow / see below) to allow also aggregated cell measurements 
+- **QWA data** (required): a `QWAdata` object, i.e. `QWA_data` from
+  Step 4 in the workflow. The app shows its rings; the cells, if present,
+  are only kept to save them.
+- **Sector profile** (optional): a sector `QWAprofile` object (Step 6a
+  of the workflow / see below) to allow also aggregated cell measurements
   as plotted QWA parameters in the time series.
-- **ROXAS images metadata** (optional): a `QWAimages` object, or the
-  `$images` component of a `QWAmetadata` `.json` (Step 3b). This enables
+- **Images metadata** (optional): a `QWAimages` object, or a
+  `QWAmetadata` object after the metadata app (Step 3b). This enables
   filtering by site/species, opening image files directly from the app
   (leveraging the values in the `fname_image` column), and the Comments
   tab described below. Opening images requires local file paths in
-  `fname_image`, i.e. a `QWAimages` object or submission `QWAmetadata`
-  JSON; TRIA dataset files have no file paths.
+  `fname_image`, i.e. a `QWAimages` object or submission `QWAmetadata`;
+  TRIA dataset files have no file paths.
+
+The input dialog opens when the app starts. Choose one of:
+
+- **Load data passed from R session**: the objects given to
+  `launch_flags_app()` (`data`, `meta`, `profile`), shown with your call.
+- **Load data from files**: choose a folder, e.g. `path_out` where you
+  saved the data. The app lists the files named
+  `{dataset_name}_QWArings.csv(.gz)`, `{dataset_name}_QWAmetadata.json`,
+  `{dataset_name}_QWAimages.csv(.gz)` and
+  `{dataset_name}_QWAprofile_*.csv(.gz)`, and preselects those of one
+  dataset; files of other names are listed under "Other files in this
+  folder".
+- **Load example data**: the example dataset of the package.
 
 *(screenshot: input source modal)*
 
-Loading new data always overwrites what's currently in the app, with a
-confirmation prompt if you have unsaved edits.
+Only one window of the app can hold data: to work in the browser instead
+of the viewer pane, open the app in a browser window and load the data
+there. Loading new data overwrites what's currently in the app, with a
+confirmation prompt if you have unsaved edits. Data the app cannot work
+with is refused with an error naming the issue, e.g. image metadata
+missing some images of the rings, missing values in the automatic ring
+flags, or duplicate-ring flags that don't select exactly one of the
+overlapping rings. Errors and warnings of the app are also printed to the
+R console.
 
 #### The QWAprofiles input
 
@@ -187,14 +207,42 @@ every flagged image was actually looked at during the cleaning process.
 
 ## Saving your work
 
-Click **Save ring flags** (or configure the destination first via the
-gear icon next to it) to write your edits to a local CSV file and/or an
-R environment variable. If a Comments tab was shown, its "handled"
-status (`comment_handled`) is saved with the images table to a CSV file
-and/or an R environment variable, so you (or a colleague) can resume
-exactly where you left off. Empty values are written as empty fields.
+Click **Save ring flags** to write your edits to file. The first save
+opens the save dialog (also via **Save as…**):
 
-*(screenshot: save settings modal)*
+- **Folder**: by default the folder the data was loaded from, or `dir`
+  of `launch_flags_app()` (else the directory the app was launched in).
+- **Dataset name**: the prefix of the file names,
+  `{dataset_name}_QWArings.csv.gz` etc.
+- One row per loaded component (rings, cells, images metadata, sector
+  profile) with its file name. The rings are always saved. The other
+  components are preselected if their file doesn't exist in the folder
+  yet, and the images metadata also if image comments were marked as
+  handled, so saving in place only writes what changed, and saving to a
+  new folder writes the complete set. A file loaded from the folder keeps
+  its name and is replaced.
+
+Later saves write the rings (and the images metadata, if "handled"
+changed) to the same files. If the cells were loaded from files, they are
+not in the app: the dialog shows whether the folder has the cells file of
+the dataset, otherwise put the saved rings together with the cells in R
+(see below). Empty values are written as empty fields. A dot on the save
+button marks unsaved changes.
+
+*(screenshot: save as modal)*
+
+Click **Close app** (or close the browser tab) to stop the app and
+return the data loaded last, with the edits, to R: a list with `data`
+(a `QWAdata` object with the edited rings, and the cells if passed to
+the app), `meta` (the images metadata as loaded, with `comment_handled`)
+and `profile`:
+
+```{r close, eval = FALSE}
+QWA_data$rings <- flags_out$data$rings
+```
+
+With unsaved changes, **Close app** offers to save first. The saved
+files keep your edits if the app or the R session stops otherwise.
 
 ---
 
@@ -242,20 +290,31 @@ dplR::write.tucson(rwl, fname = "mrw.rwl", prec = 0.001, long.names = TRUE)
 ## Output and how it fits into the workflow
 
 The saved rings data is the `$rings` component of a `QWAdata` object,
-with the manually reviewed flag columns added or updated. Read it back
-and merge it into your `QWAdata` object to finish Step 6b of
-`vignette("workflow")`:
+with the manually reviewed flag columns added or updated. To finish
+Step 6b of `vignette("workflow")`, put the returned rings into your
+`QWAdata` object, or read the saved files back:
 
 ```{r merge-back}
-QWA_data$rings <- read_QWAdata(
-  file_rings = "path/to/output_data/example_dataset_edited_QWArings.csv")$rings
+QWA_data$rings <- flags_out$data$rings
+# or: QWA_data <- read_QWAdata(dir = path_out, dataset_name = dataset_name)
 
-write_QWAdata(QWA_data, dir = path_out, dataset_name = dataset_name)
+# if the cells were not saved with the rings in the app:
+write_QWAdata(QWA_data, dir = path_out, dataset_name = dataset_name, overwrite = TRUE)
+```
+
+Image comments (`img_comment`) are entered in the metadata app, so to
+review them in the Comments tab, pass the `QWAmetadata` object from the
+metadata app as `meta` (or load its `.json` from the folder). The app
+saves `comment_handled` into the `QWAmetadata` `.json` and returns the
+updated object:
+
+```{r merge-back-images}
+QWA_meta <- flags_out$meta
 ```
 
 If reviewing the data in the app reveals that one or more images need to
 be re-analysed in ROXAS/ROXAS AI, use `update_QWAimages()` and
-`update_QWAdata()` (Step 6c) to splice in the new results rather than
+`update_QWAdata()` (see `vignette("update-combine")`) to splice in the new results rather than
 reprocessing the whole dataset -- by default this resets any manual
 flags for the re-read images, since they may no longer apply to the
 re-analysed data. Manual duplicate selections are also replaced for all

@@ -117,6 +117,25 @@ test_that("QWAdata warns on duplicate cell keys and cells vs rings issues", {
   expect_match(qwa_warnings(cells_raw, img2), "no images in common", all = FALSE)
 })
 
+test_that("read_QWAdata(dir) picks files by type and exact dataset_name prefix", {
+  dir <- tempfile()
+  dir.create(dir)
+  x_in <- suppressWarnings(suppressMessages(QWAdata(cells_raw, rings_raw)))
+  for (ds in c("ds", "ds.v2")) {
+    suppressMessages(write_QWAdata(x_in, dir, dataset_name = ds, compress = FALSE))
+  }
+  expect_true(file.exists(file.path(dir, "ds.v2_QWArings.csv")))
+  expect_error(write_QWAdata(x_in, dir, dataset_name = "ds/v3"), "dataset_name")
+  # ROXAS AI output, not a QWAcells file
+  vroom::vroom_write(cells_raw, file.path(dir, "img.cells_table.csv"), delim = ",")
+
+  expect_error(suppressMessages(read_QWAdata(dir)), "ds.v2")
+  expect_error(read_QWAdata(dir, dataset_name = "dx"), "Available")
+  x <- suppressWarnings(suppressMessages(read_QWAdata(dir, dataset_name = "ds")))
+  expect_equal(x$cells, x_in$cells)
+  expect_equal(x$rings, x_in$rings)
+})
+
 # check_QWAdata ----
 cells_ok <- dplyr::mutate(cells_raw, year = c(2000L, 2000L, 2001L))
 rings_ok <- data.frame(woodpiece_label = "WP1", slide_label = "WP1_SL1",
@@ -189,6 +208,18 @@ test_that("NA issue flags do not make exclude_dupl NA", {
   res <- flag_duplicate_rings(rings)
   expect_false(anyNA(res$exclude_dupl))
   expect_equal(sum(!res$exclude_dupl), 1)
+})
+
+test_that("check_duplicate_flags warns on inconsistent duplicate flags", {
+  rings <- flag_duplicate_rings(dplyr::mutate(rings_flags, year = 2001,
+                                              image_label = paste0("WP1_SL1_IMG", 1:3)))
+  expect_true(check_duplicate_flags(rings))
+  expect_true(check_duplicate_flags(rings_flags)) # no duplicates
+
+  none_sel <- dplyr::mutate(rings, exclude_dupl = TRUE)
+  expect_warning(expect_false(check_duplicate_flags(none_sel)), "WP1 2001")
+  not_flagged <- dplyr::mutate(rings, duplicate_ring = FALSE)
+  expect_error(check_duplicate_flags(not_flagged, strict = TRUE), "inconsistent")
 })
 
 test_that("check_QWAdata informs on extra and missing optional columns", {
