@@ -7,7 +7,8 @@ qwa_file_regex <- "^(?:(.+)_)?QWA(cells|rings|images|metadata|profile)(_[^.]+)?\
 parse_qwa_file_name <- function(file) {
   m <- stringr::str_match(fs::path_file(file), qwa_file_regex)
   ok <- is.na(m[, 4]) | m[, 3] %in% "profile"
-  tibble::tibble(type = ifelse(ok, m[, 3], NA), prefix = ifelse(ok, m[, 2], NA))
+  tibble::tibble(type = dplyr::if_else(ok, m[, 3], NA_character_),
+                 prefix = dplyr::if_else(ok, m[, 2], NA_character_))
 }
 
 #' Find rxs2tria output files in a directory

@@ -125,7 +125,7 @@ new_QWAimages <- function(data, roxas_version) {
   checkmate::assert_choice(roxas_version, c("roxas","roxas_ai"))
   structure(
     data,
-    class = c("QWAimages", class(data)),
+    class = c("QWAimages", setdiff(class(data), "QWAimages")),
     roxas_version = roxas_version
   )
 }

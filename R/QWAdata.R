@@ -141,6 +141,30 @@ check_flags_na <- function(df_rings, strict = FALSE) {
   ), strict)
 }
 
+# duplicate-ring flags (complete_flags()): duplicate_ring where a woodpiece has
+# several rings rows in a year, exactly one of them with exclude_dupl FALSE,
+# else exclude_dupl FALSE; warns (abort with strict)
+#' @noRd
+check_duplicate_flags <- function(df_rings, strict = FALSE) {
+  if (!all(c("duplicate_ring", "exclude_dupl") %in% names(df_rings))) return(invisible(TRUE))
+  bad <- df_rings |>
+    dplyr::group_by(.data$woodpiece_label, .data$year) |>
+    dplyr::summarise(
+      ok = isTRUE(all(.data$duplicate_ring == (dplyr::n() > 1))) &&
+        sum(!.data$exclude_dupl, na.rm = TRUE) == 1,
+      .groups = "drop"
+    ) |>
+    dplyr::filter(!.data$ok)
+  if (nrow(bad) == 0) return(invisible(TRUE))
+
+  report_issue(c(
+    "!" = "{.field rings}: duplicate-ring flags inconsistent in {nrow(bad)} woodpiece-year{?s}:",
+    cli_truncated_list(paste(bad$woodpiece_label, bad$year)),
+    "i" = "{.field duplicate_ring} must be {.val TRUE} where a woodpiece has several rings rows in a year, and exactly one of them {.field exclude_dupl} {.val FALSE}.",
+    "i" = "Correct them, or drop {.field duplicate_ring} and {.field exclude_dupl} and rerun {.fn complete_QWAdata} (recomputes only these two)."
+  ), strict)
+}
+
 # ring years after outmost_year + 1 (incomplete outermost ring) warn (abort
 # with strict); images without outmost_year are reported (I), images not in
 # df_meta are skipped
@@ -853,7 +877,8 @@ check_QWAdata <- function(x, strict = FALSE, exclude_mode = NULL) {
   }
   if (!is.null(x$rings)) {
     ok <- c(ok, check_ring_years(x$rings, strict = strict),
-            check_flags_na(x$rings, strict))
+            check_flags_na(x$rings, strict),
+            check_duplicate_flags(x$rings, strict))
   }
   ok <- c(ok, check_cells_rings(x, strict))
 
