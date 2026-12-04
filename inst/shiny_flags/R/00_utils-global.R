@@ -238,12 +238,6 @@ input_specs <- list(
       setNames(rep("l", length(all_flags)), all_flags),
       affected_tissue = "c", comment = "c")
     # plus any numeric columns to considered as measurements -> see below
-  ),
-  rxsmeta_data = list(
-    req_cols = c(image_label = "c"),
-    opt_cols = c(woodpiece_label = "c",
-                 species_code = "c", site_label = "c", img_comment = "c", comment_handled = "l",
-                 fname_image = "c")
   )
 )
 
@@ -282,7 +276,8 @@ show_error_modal <- function(title, message) {
   if (shiny::isRunning()) {
     shiny::showModal(shiny::modalDialog(
       title = title,
-      message,
+      # keep the line breaks of the message (cli bullets and hints)
+      shiny::div(message, style = "white-space: pre-line;"),
       easyClose = TRUE,
       footer = NULL
     ))
@@ -294,10 +289,19 @@ show_error_modal <- function(title, message) {
 # wrapper for a warning notification
 show_warning_notification <- function(message) {
   if (shiny::isRunning()) {
-    shiny::showNotification(message, type = "warning")
+    # keep the line breaks of the message (cli bullets and hints)
+    shiny::showNotification(shiny::div(message, style = "white-space: pre-line;"),
+                            type = "warning")
   } else {
     message(sprintf("[WARNING] %s", message))
   }
+}
+
+# log a caught condition to the console (history of the app's errors and
+# warnings, with cli formatting)
+log_condition <- function(type, title, cnd) {
+  message(format(Sys.time(), "%H:%M:%S"), " [flags app] ", type, ": ", title, "\n",
+          conditionMessage(cnd))
 }
 
 # Safely try to run a given expression without crashing the app
@@ -315,13 +319,17 @@ safe_block <- function(expr,
     withCallingHandlers(
       expr,
       warning = function(w) {
-        show_warning_notification(paste(warn_message, w$message))
+        log_condition("Warning", warn_message, w)
+        # full message: for cli warnings, w$message is only the first line
+        show_warning_notification(paste(warn_message, cli::ansi_strip(conditionMessage(w))))
         rlang::cnd_muffle(w) # muffle warnings so they don't propagate up
       }
     ),
     error = function(e) {
       if (!inherits(e, "modal_shown")) {
-        show_error_modal(err_title, paste(err_message, e$message))
+        log_condition("Error", err_title, e)
+        # full message: for cli errors, e$message is only the first line
+        show_error_modal(err_title, paste(err_message, cli::ansi_strip(conditionMessage(e))))
         e <- structure(e, class = c("modal_shown", class(e)))
       }
       if (propagate_err) {
