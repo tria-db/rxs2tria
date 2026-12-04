@@ -172,21 +172,22 @@ write_QWAprofile(prf_sector, paste0(path_out, "example_dataset_QWAprofile_sector
 # cracks) and potential discrete features (e.g. blue rings, frost rings), you
 # can then interactively select a specific annual ring and set the corresponding
 # data quality flags.
-# The input for the app (loaded from files or from the current R environment) are
-# the rings component of a QWAdata object, and optionally: a derived sector 
-# QWAprofile, and a QWAimages object (to open the (annotated) image files under
-# via $fname_image from within the app, and to show any $img_comment provided).
-# The output (saved to file, and returned to the R session when the app is
-# closed) is the QWAdata$rings component with additional columns for the flags,
-# `comment` and `affected_tissue`. If image-level comments were reviewed, the
-# app also saves and returns the image metadata with the `comment_handled` column.
-flags_out <- launch_flags_app()
+# The input for the app is a QWAdata object (the app shows its rings; the cells
+# are only kept to save them), and optionally a sector QWAprofile and the image
+# metadata (QWAimages, or QWAmetadata after the metadata app: filters, opening
+# the image files via $fname_image, reviewing any $img_comment).
+# Pass them to the app (dir is the folder to save to), or launch it without
+# arguments and load the saved files from a folder in the app.
+# The edits are the ring flag columns, `comment` and `affected_tissue` in the
+# rings, and `comment_handled` in the image metadata if comments were reviewed.
+# The app saves them to file; closing the app returns the data with the edits.
+flags_out <- launch_flags_app(data = QWA_data, meta = rxs_images,
+                              profile = prf_sector, dir = path_out)
 
-# To update the rings data with the returned edits, or read them from file:
-# QWA_data$rings <- flags_out$rings
-# QWA_data$rings <- read_QWAdata(
-#   file_rings = paste0(path_out, "example_dataset_edited_QWArings.csv"))$rings
-# Save the edits to files:
+# Update the data in R with the returned edits:
+QWA_data$rings <- flags_out$data$rings
+# rxs_images <- flags_out$meta # if image comments were reviewed
+# If the cells were not saved with the rings in the app:
 # write_QWAdata(QWA_data, dir = path_out, dataset_name = dataset_name, overwrite = TRUE)
 
 # The ring measurements without excluded rings, for further analyses:

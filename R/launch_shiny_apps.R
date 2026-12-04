@@ -31,10 +31,13 @@ launch_metadata_app <- function(server_run = FALSE) {
 #' straight after the app quits. Saving to file in the app keeps the edits if the
 #' app or the R session stops otherwise.
 #'
-#' @returns Invisibly, a list with `rings`, the rings data with the ring flags
-#'   as saved to file, and `images`, the `QWAimages` with the `comment_handled`
-#'   column if image comments were reviewed, otherwise `NULL`; `NULL` if no
-#'   data was loaded.
+#' @returns Invisibly, a list of the data loaded last: `data`, a [QWAdata]
+#'   object with the rings with the ring flags and, if passed in `data`, the
+#'   cells (else `NULL`); `meta`, the [QWAimages] or [QWAmetadata] object as
+#'   loaded, with the `comment_handled` column if image comments were
+#'   reviewed (`NULL` if none loaded); `profile`, the [QWAprofile] as loaded
+#'   (or `NULL`). `NULL` if no data was loaded. Update the rings in R with
+#'   `QWA_data$rings <- out$data$rings`.
 #' @param data Optional [QWAdata] object with rings, to open the app with
 #'   (the cells, if present, are not shown, only kept to save them).
 #' @param meta Optional [QWAimages] or [QWAmetadata] object of the images

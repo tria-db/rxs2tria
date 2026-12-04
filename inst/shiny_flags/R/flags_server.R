@@ -47,14 +47,19 @@ flags_server <- function(id, main_session, comments_out) {
     # reactive container for image settings (cf. img_settings_modal)
     img_settings <- shiny::reactiveValues(auto_open = FALSE, pref = "annotated")
 
-    # reactive containers for saving edited rings data
+    # reactive containers for saving the edited data: paths of the rings and
+    # meta confirmed in the save modal (for later quick saves), save folder and
+    # dataset name of the save modal
     save_settings <- shiny::reactiveValues(
       not_set = TRUE,
-      filepath = NULL,
-      filepath_rxsmeta = NULL
+      paths = NULL
     )
-    # user edits since load or last save, and time and file of the last save
+    save_dir <- shiny::reactiveVal(NULL)
+    save_ds <- shiny::reactiveVal("")
+    # user edits since load or last save (meta_unsaved: comment_handled since
+    # the last save of the images metadata), and time and file of the last save
     unsaved <- shiny::reactiveVal(FALSE)
+    meta_unsaved <- shiny::reactiveVal(FALSE)
     last_saved <- shiny::reactiveVal(NULL)
     # close the app after the save as modal (cf. "Save and close")
     close_after_save <- shiny::reactiveVal(FALSE)
@@ -89,6 +94,10 @@ flags_server <- function(id, main_session, comments_out) {
         input_data$rings_data <- res$rings_data
         input_data$rxsmeta_data <- res$rxsmeta_data
         src(s)
+        save_dir(s$dir)
+        save_ds(prefill_ds_name(s))
+        save_settings$paths <- NULL
+        meta_unsaved(FALSE)
         app_state$data_session <- main_session$token
         # new data: clear the selection and zoom of the previous data
         sel_marker(NULL)
@@ -153,23 +162,15 @@ flags_server <- function(id, main_session, comments_out) {
       Home = fs::path_home(),
       shinyFiles::getVolumes()()
     )
-    shinyFiles::shinyDirChoose(input, "folder", roots = folder_roots, session = session)
+    shinyFiles::shinyDirChoose(input, "folder", roots = folder_roots, session = session,
+                               allowDirCreate = FALSE)
     # chosen folder and its rxs2tria files, NULL until a folder is chosen
     sel_folder <- shiny::reactive({
       if (!is.list(input$folder)) return(NULL)
       path <- shinyFiles::parseDirPath(folder_roots, input$folder)
       if (length(path) == 1) path
     })
-    # the path, cut at the start if too long (cf. custom-theme.scss), the full
-    # path on hover
-    output$folder_path <- shiny::renderUI({
-      path <- sel_folder()
-      if (is.null(path)) return("No folder chosen")
-      bslib::tooltip(
-        shiny::div(class = "path-start-ellipsis", shiny::tags$bdi(dir = "ltr", path)),
-        path
-      )
-    })
+    output$folder_path <- shiny::renderUI(folder_path_ui(sel_folder()))
 
     folder_files <- shiny::reactive({
       if (!is.null(sel_folder())) rxs2tria:::find_qwa_files(sel_folder())
@@ -264,20 +265,25 @@ flags_server <- function(id, main_session, comments_out) {
         shiny::showModal(other_window_modal("load"))
         return()
       }
+      # dir: default folder to save to; files: loaded files (none for the
+      # example, never overwritten)
+      launch_wd <- shiny::getShinyOption("launch_wd", default = getwd())
       s <- safe_block({
         switch(input$load_type,
-          "launch" = launch_input,
-          "folder" = read_input_files(
+          "launch" = c(launch_input, list(
+            dir = shiny::getShinyOption("launch_dir") %||% launch_wd
+          )),
+          "folder" = c(read_input_files(
             path_rings = folder_choice("folder_rings"),
             path_meta = folder_choice("folder_meta"),
             path_prf = folder_choice("folder_prf")
-          ),
-          "example" = read_input_files(
+          ), list(dir = sel_folder())),
+          "example" = c(read_input_files(
             path_rings = system.file("extdata", "TRIA_example_QWArings.csv.gz",
                                      package = "rxs2tria"),
             path_meta = system.file("extdata", "TRIA_example_QWAmetadata.json",
                                     package = "rxs2tria")
-          )
+          )[c("data", "meta", "profile")], list(dir = launch_wd))
         )
       },
       err_title = glue::glue("Error loading data from {input$load_type}"),
@@ -1086,6 +1092,7 @@ flags_server <- function(id, main_session, comments_out) {
       df[df$image_label == img,"comment_handled"] <- input$comment_handled
       images_edited(df)
       unsaved(TRUE)
+      meta_unsaved(TRUE)
     }) |> shiny::bindEvent(input$comment_handled, ignoreInit = TRUE, ignoreNULL = TRUE)
 
 
@@ -1430,72 +1437,136 @@ flags_server <- function(id, main_session, comments_out) {
 
 
     # SAVING DATA -----------------------------------------------------------
-    # open save as modal when "Save as" link clicked
+    # show the save modal; close_after: quit the app after saving (cf. "Save
+    # and quit"); the counter re-renders its rows
+    save_modal_shown <- shiny::reactiveVal(0)
+    show_save_modal <- function(close_after = FALSE) {
+      close_after_save(close_after)
+      shiny::showModal(save_modal(ns, save_ds()))
+      save_modal_shown(shiny::isolate(save_modal_shown()) + 1)
+    }
+
+    # first click on the save button (no paths yet) or "Save as": save modal;
+    # later clicks write to the paths confirmed in the modal
     shiny::observe({
-      shiny::req(input_data$rings_data)
-      close_after_save(FALSE)
-      have_comments <- shiny::isTruthy(images_edited())
-      shiny::showModal(save_modal(ns, save_settings, have_comments))
+      shiny::req(rings_data_edited())
+      if (save_settings$not_set) show_save_modal() else quick_save()
+    }) |> shiny::bindEvent(input$save_btn)
+    shiny::observe({
+      shiny::req(rings_data_edited())
+      show_save_modal()
     }) |> shiny::bindEvent(input$save_as_btn)
 
-    # open save as modal when save button is clicked for the first time
-    # i.e. save_settings$not_set is still TRUE
+    # save modal: folder, dataset name (debounced, regenerates the file names)
+    # and one row per component (cf. save_defaults())
+    shinyFiles::shinyDirChoose(input, "save_folder", roots = folder_roots, session = session)
     shiny::observe({
-      shiny::req(save_settings$not_set, input_data$rings_data)
-      close_after_save(FALSE)
-      have_comments <- shiny::isTruthy(images_edited())
-      shiny::showModal(save_modal(ns, save_settings, have_comments))
-    }) |> shiny::bindEvent(input$save_btn)
+      shiny::req(is.list(input$save_folder))
+      path <- shinyFiles::parseDirPath(folder_roots, input$save_folder)
+      if (length(path) == 1) save_dir(path)
+    }) |> shiny::bindEvent(input$save_folder)
+    output$save_folder_path <- shiny::renderUI(folder_path_ui(save_dir()))
+    save_dsname_d <- shiny::debounce(shiny::reactive(input$save_dsname), 500)
 
-    # save as modal: note on existing files, save only with all paths given
-    output$modal_filepath_note <- shiny::renderUI(path_exists_note(input$modal_filepath))
-    output$modal_filepath_imgs_note <- shiny::renderUI(
-      path_exists_note(input$modal_filepath_imgs, other_path = input$modal_filepath))
+    save_labels <- c(rings = "Rings", cells = "Cells", meta = "Images metadata",
+                     profile = "Sector profile")
+    # components of the loaded data (rows of the save modal)
+    save_comps <- shiny::reactive({
+      s <- src()
+      c("rings", if (!is.null(s$data$cells)) "cells", if (!is.null(s$meta)) "meta",
+        if (!is.null(s$profile)) "profile")
+    })
 
-    shiny::observe({
-      have_comments <- shiny::isTruthy(images_edited())
-      shinyjs::toggleState("save_confirm", condition =
-        shiny::isTruthy(input$modal_filepath) &&
-          (!have_comments || (shiny::isTruthy(input$modal_filepath_imgs) &&
-             !is_same_path(input$modal_filepath_imgs, input$modal_filepath)))
+    output$save_rows_ui <- shiny::renderUI({
+      save_modal_shown()
+      s <- src()
+      dir <- save_dir()
+      ds <- save_dsname_d() %||% save_ds()
+      shiny::req(s, dir)
+      defs <- save_defaults(s, dir, ds, use_loaded = identical(ds, prefill_ds_name(s)),
+                            meta_changed = shiny::isolate(meta_unsaved()))
+      shiny::tagList(
+        purrr::imap(defs, \(d, comp) save_row(ns, comp, save_labels[[comp]], d)),
+        if (is.null(s$data$cells)) save_cells_info(dir, ds)
       )
-    }) |> shiny::bindEvent(input$modal_filepath,
-                           input$modal_filepath_imgs, ignoreNULL = FALSE)
+    })
+
+    # file names of the ticked rows, named by component
+    save_targets <- shiny::reactive({
+      comps <- save_comps()
+      ticked <- comps[vapply(comps, \(comp) isTRUE(input[[paste0("save_", comp)]]), logical(1))]
+      vapply(ticked, \(comp) trimws(input[[paste0("save_file_", comp)]] %||% ""), character(1))
+    })
+
+    # status per row: existing file, new file or same name as another row
+    purrr::walk(names(save_labels), function(comp) {
+      output[[paste0("save_status_", comp)]] <- shiny::renderUI({
+        file <- trimws(input[[paste0("save_file_", comp)]] %||% "")
+        shiny::req(nzchar(file), save_dir())
+        note <- if (sum(save_targets() == file) > 1) {
+          "Same name as another row"
+        } else if (fs::file_exists(fs::path(save_dir(), file))) {
+          "Replaces the existing file"
+        } else {
+          "New file"
+        }
+        shiny::tags$span(note, class = "small")
+      })
+    })
+
+    # Save only with a file name per ticked row, all different
+    shiny::observe({
+      files <- save_targets()
+      shinyjs::toggleState("save_confirm",
+                           condition = all(nzchar(files)) && !anyDuplicated(files))
+    })
 
     # edited data for saving and returning on close (cf. prepare_flags_out())
     flags_data_out <- function() {
-      prepare_flags_out(rings_data_edited(),
+      prepare_flags_out(src(),
+                        rings_data_edited(),
                         input_data$rings_data |> init_char_columns(),
-                        rxsmeta = input_data$rxsmeta_data,
                         handled = images_edited())
     }
 
-    # save data to the paths in save_settings, TRUE on success
-    save_edits <- function() {
-      saved <- save_ring_edits(flags_data_out(), save_settings)
-      if (isTRUE(saved)) {
-        unsaved(FALSE)
-        last_saved(list(time = Sys.time(), file = fs::path_file(save_settings$filepath)))
+    # save the components with a path (cf. save_flags_out()), TRUE on success
+    save_paths <- function(paths) {
+      saved <- isTRUE(save_flags_out(flags_data_out(), paths))
+      if (saved) {
+        if (!is.null(paths$meta)) meta_unsaved(FALSE)
+        unsaved(meta_unsaved())
+        last_saved(list(time = Sys.time(), file = fs::path_file(paths$rings)))
       }
-      isTRUE(saved)
+      saved
     }
 
-    # on confirm save in modal, update paths and save data; later clicks on
-    # the save button write to the same paths once a save succeeded
+    # quick save: the rings, and the images metadata if comment_handled
+    # changed; the save modal if there is no metadata path yet
+    quick_save <- function(close_after = FALSE) {
+      if (meta_unsaved() && is.null(save_settings$paths$meta)) {
+        show_save_modal(close_after)
+        return(FALSE)
+      }
+      save_paths(list(
+        rings = save_settings$paths$rings,
+        meta = if (meta_unsaved()) save_settings$paths$meta
+      ))
+    }
+
+    # on confirm in the save modal, save the ticked rows; later quick saves
+    # write the rings and meta to the same paths
     shiny::observe({
-      save_settings$filepath <- input$modal_filepath
-      save_settings$filepath_rxsmeta <- input$modal_filepath_imgs
+      files <- save_targets()
+      paths <- as.list(stats::setNames(as.character(fs::path(save_dir(), files)), names(files)))
       shiny::removeModal()
       shiny::req(rings_data_edited())
-      save_settings$not_set <- !save_edits()
-      if (!save_settings$not_set && close_after_save()) close_app()
+      if (save_paths(paths)) {
+        save_settings$paths <- paths[intersect(names(paths), c("rings", "meta"))]
+        save_settings$not_set <- FALSE
+        save_ds(input$save_dsname %||% save_ds())
+        if (close_after_save()) close_app()
+      }
     }) |> shiny::bindEvent(input$save_confirm)
-
-    shiny::observe({
-      settings_set <- !save_settings$not_set
-      shiny::req(settings_set, rings_data_edited())
-      save_edits()
-    }) |> shiny::bindEvent(input$save_btn)
 
     # unsaved indicator: dot on the save button, title prefix and leave-page
     # guard (www/js/unsaved.js), save state in the save button tooltip
@@ -1556,10 +1627,8 @@ flags_server <- function(id, main_session, comments_out) {
     shiny::observe({
       shiny::removeModal()
       if (save_settings$not_set) {
-        close_after_save(TRUE)
-        have_comments <- shiny::isTruthy(images_edited())
-        shiny::showModal(save_modal(ns, save_settings, have_comments))
-      } else if (save_edits()) {
+        show_save_modal(close_after = TRUE)
+      } else if (quick_save(close_after = TRUE)) {
         close_app()
       }
     }) |> shiny::bindEvent(input$close_save)

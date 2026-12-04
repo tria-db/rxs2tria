@@ -18,10 +18,13 @@ launch_flags_app(data = NULL, meta = NULL, profile = NULL, dir = NULL)
 \item{dir}{Folder to save to; defaults to the working directory.}
 }
 \value{
-Invisibly, a list with \code{rings}, the rings data with the ring flags
-as saved to file, and \code{images}, the \code{QWAimages} with the \code{comment_handled}
-column if image comments were reviewed, otherwise \code{NULL}; \code{NULL} if no
-data was loaded.
+Invisibly, a list of the data loaded last: \code{data}, a \link{QWAdata}
+object with the rings with the ring flags and, if passed in \code{data}, the
+cells (else \code{NULL}); \code{meta}, the \link{QWAimages} or \link{QWAmetadata} object as
+loaded, with the \code{comment_handled} column if image comments were
+reviewed (\code{NULL} if none loaded); \code{profile}, the \link{QWAprofile} as loaded
+(or \code{NULL}). \code{NULL} if no data was loaded. Update the rings in R with
+\code{QWA_data$rings <- out$data$rings}.
 }
 \description{
 The app asks for the input data on start: the objects given in \code{data},
