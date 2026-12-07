@@ -21,8 +21,7 @@ dataset_ui <- function(id) {
       bslib::card(
         class = 'card-note',
         bslib::card_header(
-          class = 'bg-primary',
-          shiny::span(shiny::icon("exclamation", style = "color: white"),'Note')),
+          shiny::span(shiny::icon("exclamation"),'Note')),
         "The author numbers provided here will be used as
         the order of authorship. Hover over the table column headers to see a
         description of the expected input."
@@ -46,15 +45,15 @@ dataset_ui <- function(id) {
         class = 'card-note',
         bslib::card_header(
           id = ns('val_check_header'),
-          class = 'bg-primary',
-          shiny::span(shiny::icon("exclamation", style = "color: white"),'Validation check summary')),
+          shiny::span(shiny::icon("exclamation"),'Validation check summary')),
         shiny::uiOutput(ns('validation_check'))
       ),
 
       shiny::hr(),
-      bslib::layout_columns(
-        shiny::actionButton(ns('btn_prev'), 'Previous', icon = shiny::icon('angle-double-left')),
-        shiny::actionButton(ns('btn_next'), 'Next', icon = shiny::icon('angle-double-right'))
+      shiny::div(
+        class = "step-nav",
+        shiny::actionButton(ns('btn_prev'), 'Previous', icon = shiny::icon('angle-double-left'), class = "btn-outline-secondary"),
+        shiny::actionButton(ns('btn_next'), 'Next', icon = shiny::icon('angle-double-right'), class = "btn-outline-secondary")
       )
       # shiny::verbatimTextOutput(ns("testing")) # debug
     ),
@@ -135,6 +134,7 @@ dataset_ui <- function(id) {
           #### ROR search tool
           bslib::accordion_panel(
             'Organizations search tool (ROR)',
+            icon = shiny::icon("magnifying-glass"),
             bslib::layout_columns(
               bslib::card(
                 class = "card-tert",
@@ -143,7 +143,7 @@ dataset_ui <- function(id) {
                                                             countries_info$combined)),
                             selectize = TRUE),
                 shiny::textInput(ns("ror_search_string"), "Enter search string"),
-                shiny::actionButton(ns("btn_ror_search"), "Search for ROR", class = "btn btn-info")
+                shiny::actionButton(ns("btn_ror_search"), "Search for ROR", class = "btn-outline-secondary")
               ),
               bslib::card(
                 class = "card-tert",
@@ -159,14 +159,15 @@ dataset_ui <- function(id) {
           #### ORCID search tool
           bslib::accordion_panel(
             'Authors search tool (ORCID)',
+            icon = shiny::icon("magnifying-glass"),
             bslib::layout_columns(
               bslib::card(
                 class = "card-tert",
                 shiny::textInput(ns("orcid_search_string"), "Enter search string", placeholder = "Search by name or ORCID..."),
-                shiny::actionButton(ns("btn_orcid_search"), "Run search", class = "btn btn-info"),
+                shiny::actionButton(ns("btn_orcid_search"), "Run search", class = "btn-outline-secondary"),
                 shiny::hr(),
                 shiny::span(shiny::tags$i("If you have already entered author names in the table below, click this button to search for their ORCIDs.")),
-                shiny::actionButton(ns("btn_orcid_tbl"), "Find ORCIDs for author table", class = "btn btn-info")
+                shiny::actionButton(ns("btn_orcid_tbl"), "Find ORCIDs for author table", class = "btn-outline-secondary")
               ),
               bslib::card(
                 class = "card-tert",
@@ -185,18 +186,13 @@ dataset_ui <- function(id) {
         shiny::hr(),
         shiny::h5('2. Author information'),
 
-        shiny::div(style="display: flex; justify-content: space-between; align-items: center;",
-            shiny::div(style="display: flex; gap: 10px;",
-                shiny::actionButton(ns("btn_add_author"), "Add author", style = "width: 130px",
-                             class = "btn btn-secondary", icon = shiny::icon('plus', lib = "glyphicon")),
-                shiny::actionButton(ns("btn_del_author"), "Delete author", style = "width: 130px",
-                             class = "btn btn-secondary", icon = shiny::icon('trash', lib = "glyphicon"))),
-
-            shiny::div(style = "margin-left: auto; margin-bottom: 0;",
-              shiny::div(
-                title = "Coming soon",
-                style = "pointer-events: none; opacity: 0.5;",
-                shiny::fileInput(ns('file_authors'), "Load author data from file", accept = ".csv")))
+        shiny::div(class = "table-toolbar",
+          shiny::actionButton(ns("btn_add_author"), "Add author",
+                       class = "btn-outline-secondary", icon = shiny::icon('plus', lib = "glyphicon")),
+          shiny::actionButton(ns("btn_del_author"), "Delete author",
+                       class = "btn-outline-secondary", icon = shiny::icon('trash', lib = "glyphicon")),
+          shiny::div(class = "coming-soon", title = "Coming soon",
+            shiny::fileInput(ns('file_authors'), "Load author data from file", accept = ".csv"))
         ),
 
         shiny::br(),
@@ -209,18 +205,13 @@ dataset_ui <- function(id) {
         shiny::hr(),
         shiny::h5('3. Funding information'),
 
-        shiny::div(style="display: flex; justify-content: space-between; align-items: center;",
-          shiny::div(style="display: flex; gap: 10px;",
-             shiny::actionButton(ns("btn_add_fund"), "Add source", style = "width: 130px",
-                          class = "btn btn-secondary", icon = shiny::icon('plus', lib = "glyphicon")),
-             shiny::actionButton(ns("btn_del_fund"), "Delete source", style = "width: 130px",
-                          class = "btn btn-secondary", icon = shiny::icon('trash', lib = "glyphicon"))),
-
-            shiny::div(style = "margin-left: auto; margin-bottom: 0;",
-              shiny::div(
-                title = "Coming soon",
-                style = "pointer-events: none; opacity: 0.5;",
-                shiny::fileInput(ns('file_funding'), "Load funding data from file", accept = ".csv")))
+        shiny::div(class = "table-toolbar",
+          shiny::actionButton(ns("btn_add_fund"), "Add source",
+                       class = "btn-outline-secondary", icon = shiny::icon('plus', lib = "glyphicon")),
+          shiny::actionButton(ns("btn_del_fund"), "Delete source",
+                       class = "btn-outline-secondary", icon = shiny::icon('trash', lib = "glyphicon")),
+          shiny::div(class = "coming-soon", title = "Coming soon",
+            shiny::fileInput(ns('file_funding'), "Load funding data from file", accept = ".csv"))
         ),
 
         rhandsontable::rHandsontableOutput(ns("funding_table")),
@@ -241,6 +232,7 @@ dataset_ui <- function(id) {
           #### DOI search tool
           bslib::accordion_panel(
             'Related works search tool',
+            icon = shiny::icon("magnifying-glass"),
             bslib::layout_columns(
               bslib::card(
                 class = "card-tert",
@@ -271,18 +263,13 @@ dataset_ui <- function(id) {
         ),
         shiny::hr(),
 
-        shiny::div(style="display: flex; justify-content: space-between; align-items: center;",
-            shiny::div(style="display: flex; gap: 10px;",
-                shiny::actionButton(ns("btn_add_res"), "Add work", style = "width: 130px",
-                             class = "btn btn-secondary", icon = shiny::icon('plus', lib = "glyphicon")),
-                shiny::actionButton(ns("btn_del_res"), "Delete work", style = "width: 130px",
-                             class = "btn btn-secondary", icon = shiny::icon('trash', lib = "glyphicon"))),
-
-            shiny::div(style = "margin-left: auto; margin-bottom: 0;",
-              shiny::div(
-                title = "Coming soon",
-                style = "pointer-events: none; opacity: 0.5;",
-                shiny::fileInput(ns('file_relres'), "Load related works data from file", accept = ".csv")))
+        shiny::div(class = "table-toolbar",
+          shiny::actionButton(ns("btn_add_res"), "Add work",
+                       class = "btn-outline-secondary", icon = shiny::icon('plus', lib = "glyphicon")),
+          shiny::actionButton(ns("btn_del_res"), "Delete work",
+                       class = "btn-outline-secondary", icon = shiny::icon('trash', lib = "glyphicon")),
+          shiny::div(class = "coming-soon", title = "Coming soon",
+            shiny::fileInput(ns('file_relres'), "Load related works data from file", accept = ".csv"))
         ),
 
         rhandsontable::rHandsontableOutput(ns("relres_table"))

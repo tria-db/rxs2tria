@@ -4,7 +4,7 @@ ui <- bslib::page_navbar(
   selected = "flags",
 
   # theme (see 00_utils-global.R)
-  theme = theme,
+  theme = rxs2tria:::app_theme(),
 
   # normal document flow: the window scrolls and the footer sits after the
   # content
@@ -88,7 +88,8 @@ ui <- bslib::page_navbar(
     fill = FALSE,
     shiny::tags$img(
       src = "WSL_Logo_neg.png",
-      height = "30px"
+      height = "30px",
+      alt = "WSL"
     ),
     shiny::actionLink("contact_link", "Contact")
   )

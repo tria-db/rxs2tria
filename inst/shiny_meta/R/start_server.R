@@ -35,7 +35,7 @@ start_server <- function(id, main_session) {
             Are you sure you want to proceed?",
             footer = shiny::tagList(
               shiny::modalButton("Cancel"),
-              shiny::actionButton(ns("confirm_overwrite"), "Proceed")
+              shiny::actionButton(ns("confirm_overwrite"), "Proceed", class = "btn-secondary")
             )
           )
         )
@@ -120,7 +120,7 @@ start_server <- function(id, main_session) {
     output$file_status <- shiny::renderUI({
       if (is.null(input_meta$images)) {
         shiny::tags$code(input_meta$source,
-             class = 'code-output', style = 'color: #da292e;') # bs-danger color
+             class = 'code-output text-body-secondary')
       } else {
         shiny::tags$code(input_meta$source, class = 'code-output')
       }

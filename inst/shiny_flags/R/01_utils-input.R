@@ -70,7 +70,7 @@ folder_row <- function(btn_id, path_id, title) {
 }
 
 # chosen path in the folder field, cut at the start if too long (cf.
-# custom-theme.scss), the full path on hover
+# inst/shiny_theme/theme.scss), the full path on hover
 folder_path_ui <- function(path) {
   if (is.null(path)) return("No folder chosen")
   bslib::tooltip(

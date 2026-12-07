@@ -6,7 +6,8 @@
 launch_metadata_app <- function(server_run = FALSE) {
   rlang::check_installed(
     c("bslib", "data.tree", "DT", "htmlwidgets", "httr", "leaflet", "rcrossref", "rhandsontable",
-      "sf", "shiny", "shinyjs", "shinyTree", "shinyvalidate"),
+      "sass", "sf", "shiny", "shinyjs", "shinyTree", "shinyvalidate"),
+    version = c("0.9.0", rep(NA, 13)),
     reason = "required to run the metadata Shiny app"
   )
   checkmate::assert_flag(server_run)
@@ -66,8 +67,8 @@ launch_flags_app <- function(data = NULL, meta = NULL, profile = NULL, dir = NUL
 
   rlang::check_installed(
     c("bslib", "collapse", "htmlwidgets", "plotly", "reactable",
-      "rhandsontable", "shiny", "shinyFiles", "shinyjs", "shinyvalidate"),
-    version = c("0.9.0", rep(NA, 9)),
+      "rhandsontable", "sass", "shiny", "shinyFiles", "shinyjs", "shinyvalidate"),
+    version = c("0.9.0", rep(NA, 10)),
     reason = "required to run the flags Shiny app"
   )
   app_dir <- system.file("shiny_flags", package = "rxs2tria")

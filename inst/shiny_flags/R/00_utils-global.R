@@ -1,4 +1,4 @@
-# APP STATE -----------
+# APP STATE ------------------
 # shared by all sessions (browser windows) of an app run, cf. the closing logic
 # in flags_server.R: data_session is the token of the only session allowed to
 # hold data; n_open and n_started count the open and ever started sessions (a
@@ -13,27 +13,16 @@ app_state$running <- TRUE
 shiny::onStop(function() app_state$running <- FALSE)
 
 # COLORS ------------------
-# chrome palette, shared with TRIAhub (see DESIGN.md)
-prim_col <- "#006168"
-sec_col <- "#C42847"
-tert_col <- "#EE8434"
-dark_col <- "#000022"
-light_col <- "#f0f2f2"
-prim_col_grad <- c("#00393D", "#1c9f87", "#ebf7f7")
-sec_col_grad <- c("#55111F", "#EA99AA", "#FCEEF1")
-tert_col_grad <- c("#391B05", "#F4AD7B", "#F9DCC8")
+# chrome palette and theme: R/app_theme.R in the package
+# here, only define what we need by name and what is specific to the flags app
+prim_col <- rxs2tria:::app_palette$prim_col
 
-focus_ring <- sprintf("0 0 0 2px %s, 0 0 0 4px %s", light_col, prim_col)
+# data colours for plots and the flags table
+data_slate_grad <- rxs2tria:::app_palette$data_slate_grad
 
-# data colours for plots and the flags table; never taken from the chrome ramps
-data_slate_grad <- c("#324a85", "#99a5c2", "#ccd2e0", "#e6e9f0")
-
-# create palette for plots
-#base_palette <- RColorBrewer::brewer.pal(8, "Dark2")
-#base_palette <- scales::pal_hue()(9)
-#base_palette <- c("#338585", "#324a85","#853270")
+# for the measuemerments plot we might need a lot of contrasting colors
+# -> create custom length palette for plots
 base_palette <- c("#1B9E77FF", "#D95F02FF", "#7570B3FF", "#E7298AFF", "#66A61EFF", "#338585", "#324a85","#853270", "#A6761DFF", "#666666FF")
-# dark2 with added lighter base colors
 
 # helper function to extend palette to desired length,
 # reordering for better contrast if desired
@@ -70,68 +59,9 @@ hot_color_iss2 <- data_slate_grad[4]
 
 sel_row_color <- "#ed4c4c"
 chosen_dupl_color <- "#66A3A3"
-warn_inv_color <- "#FFC0CB"
+warn_inv_color <- rxs2tria:::app_palette$data_invalid
 
-# BSLIB THEME ------------------
-# helper function to create the theme
-add_gradient_vars <- function(theme, prefix, gradient) {
-  vars <- stats::setNames(
-    as.list(gradient),
-    paste0(prefix, "-", seq_along(gradient))
-  )
-
-  # Build the full argument list: theme first, then the variables
-  args <- c(list(theme), vars)
-  do.call(bslib::bs_add_variables, args)
-}
-create_theme <- function(
-  prim_col, sec_col, tert_col,
-  prim_col_grad, sec_col_grad, tert_col_grad
-) {
-  theme <- bslib::bs_theme(
-    version = 5,
-    primary   = prim_col,
-    secondary = sec_col,
-    info      = tert_col,
-    dark      = dark_col,
-    light     = light_col,
-    font_scale = 0.8,
-    # the shiny preset fixes button and input text at 15px, unscaled;
-    # match the body text (font-size-base, 0.8rem with font_scale = 0.8)
-    "input-btn-font-size" = "0.8rem",
-    preset = "shiny"
-  ) |>
-  bslib::bs_add_variables(
-    "body-bg"          = light_col,
-    "body-color"       = dark_col,
-    # focus: 2px ring with a 2px gap, inherited by inputs, selects,
-    # selectize and sliders
-    "focus-ring-color"             = prim_col,
-    "focus-ring-box-shadow"        = focus_ring,
-    "form-select-focus-box-shadow" = focus_ring,
-    "input-focus-border-color"     = prim_col_grad[2],
-    "data-slate"                   = hot_header_color,
-    "data-invalid"                 = warn_inv_color
-  ) |>
-  add_gradient_vars("prim-col-grad", prim_col_grad) |>
-  add_gradient_vars("sec-col-grad", sec_col_grad) |>
-  add_gradient_vars("tert-col-grad", tert_col_grad) |>
-  bslib::bs_add_rules(
-    list(
-      sass::sass_file("www/css/custom-theme.scss")   # ← the big CSS block lives here
-    )
-  )
-
-  theme
-}
-
-theme <- create_theme(
-  prim_col, sec_col, tert_col,
-  prim_col_grad, sec_col_grad, tert_col_grad
-)
-
-
-# GLOBAL VARS ------------
+# GLOBAL VARS ------------------
 discrete_features <- c(
   "Blue ring" = "blue_ring",
   "Frost ring" = "frost_ring",
@@ -197,6 +127,7 @@ image_type_patterns <- c(
   annotated_cells = "_annotated_cells\\.jpe?g$"
 )
 
+# GENERAL HELPERS ------------------
 # first existing image file of the given types, in order;
 # returns list(file, type) or NULL
 find_image_file <- function(base_path, org_img_name, image_path, types) {
@@ -241,7 +172,6 @@ input_specs <- list(
   )
 )
 
-# GENERAL HELPERS ------------------
 label_with_tt <- function(label_text, tooltip_text,
                            icon_name = "info-circle", icon_lib = "font-awesome",
                            tooltip_title = NULL){
@@ -256,7 +186,7 @@ label_with_tt <- function(label_text, tooltip_text,
 }
 
 # small button for the workbench card headers (see .btn-bench in
-# custom-theme.scss), icon-only unless a label is given; the tooltip also
+# inst/shiny_theme/theme.scss), icon-only unless a label is given; the tooltip also
 # serves as accessible name
 bench_button <- function(id, icon, tooltip, label = NULL) {
   bslib::tooltip(

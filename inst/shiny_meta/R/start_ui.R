@@ -14,20 +14,19 @@ start_ui <- function(id) {
         shiny::code('QWAmetadata'), "object. Load data either from file or from 
         the current R environment."),
        
-      shiny::actionButton(ns("btn_input"), "Load input data", icon = shiny::icon('file-arrow-up')),
+      shiny::actionButton(ns("btn_input"), "Load input data", icon = shiny::icon('file-arrow-up'), class = "btn-secondary"),
 
       bslib::card(
         class = 'card-note',
         bslib::card_header(
-          class = 'bg-primary',
-          shiny::span(shiny::icon("exclamation", style = "color: white"),'Note')),
+          shiny::span(shiny::icon("exclamation"),'Note')),
         "For large datasets, allow some time for each tab to load."
       ),
 
       # show selected data source ----------------------------------------------
       shiny::hr(class = "hr-slim"),
       shiny::span(
-        shiny::span('Source of shown data', style=paste("font-weight:bold; color:", prim_col)),
+        shiny::strong('Source of shown data'),
         shiny::htmlOutput(ns("file_status"))
       ),
 
@@ -49,7 +48,7 @@ start_ui <- function(id) {
 
       # next button
       shiny::hr(),
-      shiny::actionButton(ns('btn_next'), 'Next', icon = shiny::icon('angle-double-right'))
+      shiny::actionButton(ns('btn_next'), 'Next', icon = shiny::icon('angle-double-right'), class = "btn-outline-secondary")
     ),
 
     # main content -------------------------------------------------------------

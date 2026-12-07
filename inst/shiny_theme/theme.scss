@@ -1,15 +1,19 @@
-/* colour roles: aliases of the palette ramps defined in R/00_utils-global.R */
+/* colour roles: aliases of the palette ramps defined in R/app_theme.R */
 $surface-mist: $prim-col-grad-3;  // sidebar, card headers
 $surface-deep: $prim-col-grad-1;  // headers on mist panels
 $action:       $secondary;        // berry: calls to action, checks, switches
 $action-deep:  $sec-col-grad-1;
 $signal:       $info;             // amber: open comments badge only
+$surface-tool: $prim-col-grad-2;  // bright: search-tool headers (metadata app)
 // $data-slate (flags table header) and $data-invalid (invalid cells) are set
-// in R/00_utils-global.R
+// in R/app_theme.R
+
+/* white accordion chevron, for headers on dark or bright fills */
+$chevron-white: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='white'%3e%3cpath fill-rule='evenodd' d='M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708z'/%3e%3c/svg%3e");
 
 /* focus: 2px ring with a 2px gap, coloured by the control's family.
    Bootstrap components (inputs, selects, selectize, sliders) get the teal
-   ring from the focus variables set in R/00_utils-global.R. */
+   ring from the focus variables set in R/app_theme.R. */
 $ring-structure: $primary;
 $ring-action:    $action;
 $ring-on-dark:   white;
@@ -97,11 +101,12 @@ $ring-on-dark:   white;
   }
 }
 
-/* flags tab: sidebar layout flush against page edges, no gap below navbar */
-.tab-content > .tab-pane[data-value="flags"] {
+/* tabs with a sidebar layout: flush against the page edges, no gap below
+   the navbar */
+.tab-content > .tab-pane:has(> .bslib-sidebar-layout) {
   margin-top: 0 !important;
 }
-.tab-pane[data-value="flags"] .bslib-sidebar-layout {
+.tab-content > .tab-pane > .bslib-sidebar-layout {
   margin-left: calc(-1 * var(--bs-gutter-x, 1.5rem) / 2);
   margin-right: calc(-1 * var(--bs-gutter-x, 1.5rem) / 2);
   margin-bottom: 0 !important;
@@ -248,11 +253,11 @@ $ring-on-dark:   white;
 .handsontable tbody td.htInvalid {
   background-color: $data-invalid !important;
 }
-input.htCheckboxRendererInput[type='checkbox'] {
+#flags-img_flags input.htCheckboxRendererInput[type='checkbox'] {
   accent-color: red !important;
 }
 /* grey checkboxes in the first column after the row names (duplicate_ring) */
-.htCore tbody tr td:nth-child(2) input.htCheckboxRendererInput[type='checkbox'] {
+#flags-img_flags .htCore tbody tr td:nth-child(2) input.htCheckboxRendererInput[type='checkbox'] {
   accent-color: grey !important;
 }
 
@@ -357,6 +362,11 @@ body.bslib-page-navbar > .container-fluid {
 body.bslib-page-navbar > .container-fluid > .tab-content {
   flex: 1 0 auto;
 }
+/* Handsontable measures editor text in a span appended to body; keep it
+   from being stretched to the full width as a flex item */
+body.bslib-page-navbar > span {
+  align-self: flex-start;
+}
 .wsl-footer {
   width: 100vw;
   position: relative;
@@ -383,4 +393,147 @@ body.bslib-page-navbar > .container-fluid > .tab-content {
       outline-color: $ring-on-dark;
     }
   }
+}
+
+/* metadata app ------------------------------------------------------------ */
+/* invalid cells: set as inline background by the handsontable renderers */
+:root {
+  --data-invalid: #{$data-invalid};
+}
+/* long words (emails, URLs) wrap in columns at their maximum width */
+.handsontable td {
+  overflow-wrap: break-word;
+}
+/* read-only cells; no !important, so the flags renderers' inline
+   backgrounds still win */
+.handsontable td.htDimmed {
+  background-color: $gray-100;
+}
+
+/* accordions: deep teal header when open, mist when closed */
+.accordion-button {
+  background-color: $surface-mist;
+}
+.accordion-button:not(.collapsed) {
+  background-color: $surface-deep !important;
+  color: white !important;
+}
+/* white body; white chevron on the open, deep teal header */
+.accordion {
+  --bs-accordion-bg: white;
+  --bs-accordion-btn-active-icon: #{$chevron-white};
+}
+
+/* search tools nested in the main accordion panels: bright header with
+   bold white text, white body framed in the same colour, flat mist cards */
+.accordion-tert {
+  --bs-accordion-border-color: #{$surface-tool};
+  --bs-accordion-btn-icon: #{$chevron-white};
+  --bs-accordion-btn-active-icon: #{$chevron-white};
+  .accordion-button,
+  .accordion-button:not(.collapsed) {
+    background-color: $surface-tool !important;
+    color: white !important;
+    font-weight: 700;
+  }
+}
+.card-tert {
+  --bs-card-bg: #{$surface-mist};
+  box-shadow: none;
+}
+
+/* row above an input table: buttons left, file input right */
+.table-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  > .btn {
+    white-space: nowrap;
+  }
+  > :last-child {
+    margin-left: auto;
+  }
+}
+/* Previous / Next at the end of the sidebar; Next moves to its own line
+   rather than breaking the labels */
+.step-nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem;
+  > .btn {
+    white-space: nowrap;
+  }
+}
+
+/* text input with a small arrow button to its right (search fields) */
+.search-input-row {
+  display: flex;
+  gap: 4px;
+  align-items: flex-end;
+  > :first-child {
+    flex-grow: 1;
+  }
+}
+
+/* inputs shown but not yet available */
+.coming-soon {
+  pointer-events: none;
+  opacity: 0.5;
+}
+
+/* code style output */
+.code-output {
+  display: block;
+  padding: 9.5px;
+  margin: 0 0 10px;
+  margin-top: 10px;
+  line-height: 20px;
+  word-break: break-all;
+  word-wrap: break-word;
+  white-space: pre-wrap;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+  border-radius: 4px;
+  font-family: monospace;
+  background-color: $surface-mist !important;
+}
+
+/* note cards: deep teal header as the workbench cards; amber while
+   validation checks fail */
+.card-note {
+  --bs-card-bg: white;
+  .card-header,
+  .card-body {
+    padding: 8px;
+  }
+  > .card-header {
+    background-color: $surface-deep;
+    color: white;
+    &.has-issues {
+      background-color: $signal;
+      color: $dark;
+    }
+  }
+}
+
+/* list spacing */
+ol.custom-indent {
+  padding-left: 15px;
+  padding-bottom: 0;
+  margin-top: 0;
+  margin-bottom: 0;
+}
+.custom-indent li {
+  margin-bottom: 0;
+}
+
+/* shinyTree (jstree) selected node */
+.jstree-proton .jstree-clicked {
+  background: $primary !important;
+}
+
+/* DT result tables */
+.dataTables_wrapper .dataTable td,
+.dataTables_wrapper .dataTables_paginate .paginate_button {
+  padding: 2px !important;
 }

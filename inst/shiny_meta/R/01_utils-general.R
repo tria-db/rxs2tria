@@ -15,13 +15,8 @@ tab_general <- '2: General'
 tab_site <- '3: Samples'
 tab_summary <- '4: Summary'
 
-# define color range
-prim_col <- "#006268"
-sec_col <- "#69004F"
-tert_col <- "#00206E"
-prim_col_grad <- c("#338585", "#66A3A3", "#99C2C2", "#CCE0E0", "#E6F0F0", "#F2F7F7")
-sec_col_grad <- c("#853270", "#A36794", "#C299B8", "#E0CCDB", "#F0E6ED", "#F7F2F6")
-tert_col_grad <- c("#324a85", "#6778a3", "#99a5c2", "#ccd2e0", "#e6e9f0", "#f2f4f7")
+# chrome palette and theme: R/app_theme.R in the package (see DESIGN.md)
+prim_col <- rxs2tria:::app_palette$prim_col
 
 # params for dynamic ht heights
 # TODO: maybe better use something like this (but need to have additional space after for dropdown overflows):
@@ -173,7 +168,7 @@ show_input_modal <- function(ns){
       ),
       footer = shiny::tagList(
         shiny::modalButton("Cancel"),
-        shiny::actionButton(ns("confirm_input"), "Proceed")
+        shiny::actionButton(ns("confirm_input"), "Proceed", class = "btn-secondary")
       )
     )
   )
@@ -223,7 +218,7 @@ show_ht_import_modal <- function(ns, confirm_id){
       ),
     ),
     footer = tagList(
-      actionButton(ns(confirm_id), "Import data"),
+      actionButton(ns(confirm_id), "Import data", class = "btn-secondary"),
       modalButton("Cancel")
     )
   ))
@@ -312,9 +307,9 @@ convert_ds_name_filename <- function(ds_name, max_length = 32) {
 # text input with a small arrow button to its right (e.g. for search fields)
 search_input_row <- function(text_input, btn_id, btn_title) {
   shiny::div(
-    style = "display: flex; gap: 4px; align-items: flex-end;",
-    shiny::div(style = "flex-grow: 1;", text_input),
+    class = "search-input-row",
+    text_input,
     shiny::actionButton(btn_id, NULL, icon = shiny::icon("arrow-right"),
-                        class = "btn btn-info btn-sm mb-3", title = btn_title)
+                        class = "btn-outline-secondary btn-sm mb-3", title = btn_title)
   )
 }

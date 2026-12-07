@@ -1187,9 +1187,6 @@ flags_server <- function(id, main_session, comments_out) {
       rhandsontable::hot_col(
         "affected_tissue",
         type = "dropdown", source = c("", "all", "ew", "lw"),
-        # native select the size of the cell (the dropdown editor's list
-        # took the width of the whole row); type dropdown keeps the validator
-        editor = "select", selectOptions = c("", "all", "ew", "lw"),
         renderer = renderer_dd(hot_color_excl)
       ) |>
       rhandsontable::hot_col(
