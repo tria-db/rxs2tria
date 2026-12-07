@@ -143,7 +143,7 @@ dataset_ui <- function(id) {
                                                             countries_info$combined)),
                             selectize = TRUE),
                 shiny::textInput(ns("ror_search_string"), "Enter search string"),
-                shiny::actionButton(ns("btn_ror_search"), "Search for ROR", class = "btn-outline-secondary")
+                bslib::input_task_button(ns("btn_ror_search"), "Search for ROR", type = "outline-secondary")
               ),
               bslib::card(
                 class = "card-tert",
@@ -164,10 +164,10 @@ dataset_ui <- function(id) {
               bslib::card(
                 class = "card-tert",
                 shiny::textInput(ns("orcid_search_string"), "Enter search string", placeholder = "Search by name or ORCID..."),
-                shiny::actionButton(ns("btn_orcid_search"), "Run search", class = "btn-outline-secondary"),
+                bslib::input_task_button(ns("btn_orcid_search"), "Run search", type = "outline-secondary"),
                 shiny::hr(),
                 shiny::span(shiny::tags$i("If you have already entered author names in the table below, click this button to search for their ORCIDs.")),
-                shiny::actionButton(ns("btn_orcid_tbl"), "Find ORCIDs for author table", class = "btn-outline-secondary")
+                bslib::input_task_button(ns("btn_orcid_tbl"), "Find ORCIDs for author table", type = "outline-secondary")
               ),
               bslib::card(
                 class = "card-tert",
@@ -241,14 +241,9 @@ dataset_ui <- function(id) {
                                    placeholder = "e.g., 10.3389/fpls.2016.00781"),
                   ns("btn_doi_search"), "Resolve DOI"),
                 search_input_row(
-                  shiny::textInput(ns("citation_string"), "Or enter citation search terms (*)", width = "100%",
-                                   placeholder = "e.g., von Arx, G Quantitative Wood Anatomy Guidelines 2016"),
-                  ns("btn_cr_search"), "Search Crossref"),
-                search_input_row(
                   shiny::textInput(ns("tria_id"), "Or enter QWA dataset ID", width = "100%",
                                    placeholder = "e.g., tria.0001"),
-                  ns("btn_tria_search"), "Look up dataset"),
-                shiny::p(shiny::tags$i("(*) querying the Crossref API might take a while."))
+                  ns("btn_tria_search"), "Look up dataset")
               ),
               bslib::card(
                 class = "card-tert",

@@ -9,7 +9,7 @@
 * Flags app: new layout and theme (resizable plot, scrolling legend, column widths fitted to the window); column selection with flagged counts; unsaved-changes indicator, "Save" / "Save as…" and "Close app".
 * `launch_flags_app(data, meta, profile, dir)` offers the given objects as input, replacing loading by object names in the app; loading from files is by folder. The save dialog writes the components of the dataset (rings, cells, images metadata, profile) to a folder, and closing the app returns `list(data, meta, profile)` with the edits.
 * Docs: new article `vignette("update-combine")` for updating and combining data; `vignette("QWAdata")` lists all cells and rings columns from the schemas.
-* Metadata app: same layout and theme as the flags app (one shared theme)
+* Metadata app: same layout and theme as the flags app (one shared theme), removed Crossref citation search, and switched other API requests to use `httr2` instead of superseded `httr`.
 
 # rxs2tria 0.1.4
 

@@ -309,7 +309,8 @@ search_input_row <- function(text_input, btn_id, btn_title) {
   shiny::div(
     class = "search-input-row",
     text_input,
-    shiny::actionButton(btn_id, NULL, icon = shiny::icon("arrow-right"),
-                        class = "btn-outline-secondary btn-sm mb-3", title = btn_title)
+    bslib::input_task_button(btn_id, NULL, icon = shiny::icon("arrow-right"),
+                             label_busy = NULL, type = "outline-secondary",
+                             class = "btn-sm mb-3", title = btn_title)
   )
 }

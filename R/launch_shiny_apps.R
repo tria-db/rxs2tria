@@ -5,9 +5,9 @@
 #' @export
 launch_metadata_app <- function(server_run = FALSE) {
   rlang::check_installed(
-    c("bslib", "data.tree", "DT", "htmlwidgets", "httr", "leaflet", "rcrossref", "rhandsontable",
+    c("bslib", "data.tree", "DT", "htmlwidgets", "httr2", "leaflet", "rhandsontable",
       "sass", "sf", "shiny", "shinyjs", "shinyTree", "shinyvalidate"),
-    version = c("0.9.0", rep(NA, 13)),
+    version = c("0.9.0", rep(NA, 12)),
     reason = "required to run the metadata Shiny app"
   )
   checkmate::assert_flag(server_run)

@@ -482,7 +482,6 @@ dataset_server <- function(id, main_session, dataset_tbls_in) {
     # toggle search buttons: only enable if the respective input is provided
     shiny::observe({
       shinyjs::toggleState(id = "btn_doi_search", condition = input$doi_string != "")
-      shinyjs::toggleState(id = "btn_cr_search", condition = input$citation_string != "")
       shinyjs::toggleState(id = "btn_tria_search", condition = input$tria_id != "")
     })
 
@@ -491,10 +490,6 @@ dataset_server <- function(id, main_session, dataset_tbls_in) {
 
     shiny::observeEvent(input$btn_doi_search, {
       doi_df(doi_api_request(input$doi_string))
-    })
-
-    shiny::observeEvent(input$btn_cr_search, {
-      doi_df(cr_api_request(input$citation_string))
     })
 
     shiny::observeEvent(input$btn_tria_search, {

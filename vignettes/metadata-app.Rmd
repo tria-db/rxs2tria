@@ -37,13 +37,13 @@ as its starting point and walks you through the remaining components tab
 by tab. Along the way it offers lookup tools for organisations
 ([ROR](https://ror.org/)), authors
 ([ORCID](https://orcid.org/)) and related publications/datasets
-([Crossref](https://www.crossref.org/) DOIs), and validates your entries
+([DOIs](https://www.doi.org/)), and validates your entries
 as you go. The output is a `QWAmetadata` object, exported as a `.json`
 file -- one of the three files required for every TRIA submission.
 
 The app reads and writes only what you explicitly load or export; the
 search tools send your search terms to the respective online services
-(ROR, ORCID, Crossref, doi.org). Any partially completed submission can
+(ROR, ORCID, doi.org). Any partially completed submission can
 be saved and reopened later.
 
 ---
@@ -56,8 +56,8 @@ launch_metadata_app()
 
 This opens the app in your system's default web browser (or the
 RStudio/Positron viewer pane). It requires a number of Suggested
-packages (`bslib`, `data.tree`, `DT`, `htmlwidgets`, `httr`, `leaflet`,
-`rcrossref`, `rhandsontable`, `sf`, `shiny`, `shinyjs`, `shinyTree`,
+packages (`bslib`, `data.tree`, `DT`, `htmlwidgets`, `httr2`, `leaflet`,
+`rhandsontable`, `sf`, `shiny`, `shinyjs`, `shinyTree`,
 `shinyvalidate`) which are only needed for this app -- `rxs2tria` will
 prompt you to install any that are missing.
 
@@ -117,7 +117,7 @@ Dataset- and author-level information, in three parts:
   affiliations as well as funding sources. Two search tools for ROR
   and ORCID data can help you find the relevant information.
 - **Related works**: a table of related publications or datasets,
-  with a Crossref-backed search by DOI, citation text, or TRIA dataset
+  with a lookup by DOI (citation resolved via doi.org) or TRIA dataset
   ID.
 
 *(screenshot: author table with ORCID search results)*
