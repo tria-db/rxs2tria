@@ -8,7 +8,7 @@ function(el, x, data) {
   //   their width, or their name width if wider with horizontal headers
   // - all other (checkbox) columns share the rest equally, at least
   //   data.min_width
-  // Headers are rotated (class hot-rotated, see custom-theme.scss) when the
+  // Headers are rotated (class hot-rotated, see inst/shiny_theme/theme.scss) when the
   // checkbox column width is narrower than the longest checkbox column name.
   // The table is rebuilt on every image change, so the decision is cached and
   // only recomputed when the available width or the column names change.

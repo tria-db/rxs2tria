@@ -195,7 +195,7 @@ site_server <- function(id, main_session, images_in, site_tbls_in, countries_lis
         easyClose = TRUE,
         footer = shiny::tagList(
           shiny::modalButton("Cancel"),
-          shiny::actionButton(ns("btn_trans_nw"), "Add")
+          shiny::actionButton(ns("btn_trans_nw"), "Add", class = "btn-secondary")
         )
       ))
     })

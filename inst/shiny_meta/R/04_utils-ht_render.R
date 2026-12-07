@@ -52,7 +52,7 @@ renderer_char <- function(required = NULL, min_length = NULL, max_length = NULL,
 
       if (!isValid) {
         // set background color and tooltip
-        td.style.background = 'pink';
+        td.style.background = 'var(--data-invalid)';
         tippy(td, { content: message });
       } else {
         td.style.background = '';
@@ -90,7 +90,7 @@ renderer_text <- function(required = NULL){
 
       if (!isValid) {
         // set background color and tooltip
-        td.style.background = 'pink';
+        td.style.background = 'var(--data-invalid)';
         tippy(td, { content: message });
       } else {
         td.style.background = '';
@@ -129,7 +129,7 @@ renderer_drop <- function(required = NULL, options){
 
       if (!isValid) {
         // set background color and tooltip
-        td.style.background = 'pink';
+        td.style.background = 'var(--data-invalid)';
         tippy(td, { content: message });
       } else {
         td.style.background = '';
@@ -172,7 +172,7 @@ renderer_auto <- function(required = NULL, options){
 
       if (!isValid) {
         // set background color and tooltip
-        td.style.background = 'pink';
+        td.style.background = 'var(--data-invalid)';
         tippy(td, { content: message });
       } else {
         td.style.background = '';
@@ -229,7 +229,7 @@ renderer_num <- function(required = NULL, min_val = NULL, max_val = NULL){
 
       if (!isValid) {
         // set background color and tooltip
-        td.style.background = 'pink';
+        td.style.background = 'var(--data-invalid)';
         tippy(td, { content: message });
       } else {
         td.style.background = '';
@@ -279,7 +279,7 @@ renderer_check <- function(required = NULL, min_checks = NULL, max_checks = NULL
 
     if (!isValid) {
       // set background color and tooltip
-      td.style.background = 'pink';
+      td.style.background = 'var(--data-invalid)';
       tippy(td, { content: message });
     } else {
       td.style.background = '';
@@ -321,7 +321,7 @@ renderer_date <- function(required = NULL){
 
       if (!isValid) {
           // set background color and tooltip
-          td.style.background = 'pink';
+          td.style.background = 'var(--data-invalid)';
           tippy(td, { content: message });
       } else {
         td.style.background = '';
@@ -415,7 +415,9 @@ tippy_renderer <- function(tippies) {
 #'   if `NULL`, renderers are built per column on the fly.
 #' @param fixed_cols Number of left columns to freeze (default 0).
 #' @param col_widths Optional named vector of relative column widths (px);
-#'   unlisted columns get 120. Columns are stretched to fill the table.
+#'   unlisted columns get 120. If `NULL` (default), columns size to their
+#'   values, between their header / dropdown options and 300. Columns are
+#'   stretched to fill the table.
 #' @param editable Optional column names to render as editable with
 #'   validation renderers; all other columns are read-only without validation.
 #'   If `NULL` (default), all columns are rendered as editable.
@@ -423,9 +425,26 @@ tippy_renderer <- function(tippies) {
 render_meta_hot <- function(data, tbl_props, renderers = NULL, fixed_cols = 0,
                             col_widths = NULL, editable = NULL) {
   colHeaders <- sapply(tbl_props, function(x) x$title)[names(data)]
-  # wrap long headers onto two lines to keep columns narrow (also used as hot_col keys)
+  # wrap headers that are longer than their column's values or dropdown
+  # options (headers also used as hot_col keys)
+  val_chars <- purrr::map_int(
+    data, function(x) max(nchar(as.character(x)), 0L, na.rm = TRUE))
+  # dropdown options plus the arrow
+  enum_chars <- purrr::map_int(tbl_props[names(data)], function(x) {
+    if (identical(x$htType, "dropdown")) max(nchar(x$enum), 0L, na.rm = TRUE) + 3L else 0L
+  })
   colHeaders <- stats::setNames(
-    gsub("\n", "<br>", stringr::str_wrap(colHeaders, width = 18)), names(colHeaders))
+    purrr::map2_chr(colHeaders, pmax(val_chars, enum_chars, 18), function(h, w) {
+      gsub("\n", "<br>", stringr::str_wrap(h, width = w))
+    }),
+    names(colHeaders))
+  header_lines <- strsplit(colHeaders, "<br>", fixed = TRUE)
+  header_chars <- purrr::map_int(header_lines, function(x) max(nchar(x)))
+  # columns size to their values (also while typing), at least as wide as the
+  # widest header line and dropdown option, at most 300px (longer values wrap)
+  min_widths <- pmax(header_chars, enum_chars) * 7 + 20
+  # one header height for all columns, so the frozen left columns line up
+  n_lines <- max(lengths(header_lines))
   tippies    <- sapply(tbl_props, function(x) x$description)[names(data)]
 
   ht_height <- min(max(nrow(data) * ht_row_height, ht_min_height), ht_max_height)
@@ -438,6 +457,12 @@ render_meta_hot <- function(data, tbl_props, renderers = NULL, fixed_cols = 0,
     stretchH = "all",
     height = ht_height,
     colHeaders = unname(colHeaders),
+    columnHeaderHeight = 6 + 18 * n_lines,
+    modifyColWidth = htmlwidgets::JS(sprintf(
+      "function(width, col) {
+        var minw = %s;
+        return Math.min(Math.max(width || 0, minw[col]), 300);
+      }", jsonlite::toJSON(unname(min_widths)))),
     afterGetColHeader = tippy_renderer(tippies))
   if (fixed_cols > 0) {
     ht <- ht |> rhandsontable::hot_cols(fixedColumnsLeft = fixed_cols)

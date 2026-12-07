@@ -9,8 +9,7 @@ summary_ui <- function(id) {
       bslib::card(
         class = 'card-note',
         bslib::card_header(
-          class = 'bg-primary',
-          shiny::span(shiny::icon("exclamation", style = "color: white"),'Note')),
+          shiny::span(shiny::icon("exclamation"),'Note')),
         "The overview here combines all information provided in the previous tabs."
       ),
       shiny::hr(),
@@ -32,7 +31,7 @@ summary_ui <- function(id) {
 
       shiny::hr(),
 
-      shiny::actionButton(ns('btn_prev'), 'Previous', icon = shiny::icon('angle-double-left')),
+      shiny::actionButton(ns('btn_prev'), 'Previous', icon = shiny::icon('angle-double-left'), class = "btn-outline-secondary"),
 
       shiny::hr()
 
@@ -51,8 +50,7 @@ summary_ui <- function(id) {
         bslib::card(
           class = 'card-note',
           bslib::card_header(
-            class = 'bg-primary',
-            shiny::span(shiny::icon("exclamation", style = "color: white"),'Validation check summary')),
+            shiny::span(shiny::icon("exclamation"),'Validation check summary')),
           "List of all failed validation checks:",
           #shiny::uiOutput(ns('validation_check')),
           DT::DTOutput(ns('DT_valcheck'))
@@ -63,9 +61,9 @@ summary_ui <- function(id) {
         shiny::hr(),
 
         shiny::div(
-          style = "text-align: center; margin-top: 20px;", # Centering and adding margin
+          class = "text-center mt-3",
           shiny::actionButton(ns('btn_save'), "Export data to file", icon = shiny::icon('download', lib = "glyphicon"),
-                         style = "font-size: 1.1rem; padding: 8px 15px;") # Bigger button styling
+                              class = "btn-secondary")
         )
 
       )

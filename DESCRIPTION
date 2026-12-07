@@ -47,6 +47,7 @@ Suggests:
     reactable,
     rhandsontable,
     rmarkdown,
+    sass,
     sf,
     shiny,
     shinyFiles,

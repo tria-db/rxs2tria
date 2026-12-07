@@ -47,7 +47,7 @@ summary_server <- function(id, main_session, start_out, dataset_out, site_out) {
     shiny::observeEvent(input$btn_save, {
       validation_message <- if (nrow(valchecks_combined()) > 0) {
         shiny::tags$p(
-          style = "color: red;",
+          shiny::icon("triangle-exclamation", class = "text-info"),
           "Note that the automatic validation checks have raised issues with the collected metadata, see the validation check summary."
         )
       } else {
@@ -62,7 +62,7 @@ summary_server <- function(id, main_session, start_out, dataset_out, site_out) {
         ),
         footer = shiny::tagList(
           #shiny::downloadButton(ns("save_progress"), "Save Progress"),
-          shiny::downloadButton(ns("final_export"), "Export"),
+          shiny::downloadButton(ns("final_export"), "Export", class = "btn-secondary"),
           shiny::modalButton("Cancel")
         )
       ))

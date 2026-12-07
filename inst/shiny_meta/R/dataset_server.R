@@ -175,7 +175,7 @@ dataset_server <- function(id, main_session, dataset_tbls_in) {
         easyClose = TRUE,
         footer = shiny::tagList(
           shiny::modalButton("Cancel"),
-          shiny::actionButton(ns("btn_trans_ror"), "Transfer")
+          shiny::actionButton(ns("btn_trans_ror"), "Transfer", class = "btn-secondary")
         )
       ))
     })
@@ -314,7 +314,7 @@ dataset_server <- function(id, main_session, dataset_tbls_in) {
         easyClose = TRUE,
         footer = shiny::tagList(
           shiny::modalButton("Cancel"),
-          shiny::actionButton(ns("btn_trans_orcid"), "Transfer")
+          shiny::actionButton(ns("btn_trans_orcid"), "Transfer", class = "btn-secondary")
         )
       ))
     })
@@ -543,7 +543,7 @@ dataset_server <- function(id, main_session, dataset_tbls_in) {
         easyClose = TRUE,
         footer = shiny::tagList(
           shiny::modalButton("Cancel"),
-          shiny::actionButton(ns("btn_trans_doi"), "Transfer")
+          shiny::actionButton(ns("btn_trans_doi"), "Transfer", class = "btn-secondary")
         )
       ))
       # clear selection, so that the same row can be selected again
@@ -638,7 +638,7 @@ dataset_server <- function(id, main_session, dataset_tbls_in) {
 
     # set the color of the card header based on the validation results
     shiny::observe({
-      shinyjs::toggleClass(id = "val_check_header", class = 'bg-secondary',
+      shinyjs::toggleClass(id = "val_check_header", class = 'has-issues',
                            condition = nrow(validation_checks()) > 0)
     })
 
