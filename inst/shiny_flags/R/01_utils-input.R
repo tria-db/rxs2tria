@@ -52,32 +52,6 @@ build_folder_inputs <- function(ns) {
     shiny::uiOutput(ns("folder_files_ui"))
   )
 }
-
-# folder field with the chosen path (cf. folder_path_ui()) and a folder
-# picker button (shinyFiles, cf. shinyDirChoose() in flags_server()), for the
-# load and save modals
-folder_row <- function(btn_id, path_id, title) {
-  shiny::tagList(
-    shiny::tags$label("Folder", class = "control-label"),
-    shiny::div(
-      class = "input-group mb-3",
-      shiny::div(class = "form-control text-truncate",
-                 shiny::uiOutput(path_id, inline = TRUE)),
-      shinyFiles::shinyDirButton(btn_id, "Choose folder", title,
-                                 icon = shiny::icon("folder-open"))
-    )
-  )
-}
-
-# chosen path in the folder field, cut at the start if too long (cf.
-# inst/shiny_theme/theme.scss), the full path on hover
-folder_path_ui <- function(path) {
-  if (is.null(path)) return("No folder chosen")
-  bslib::tooltip(
-    shiny::div(class = "path-start-ellipsis", shiny::tags$bdi(dir = "ltr", path)),
-    path
-  )
-}
 build_example_inputs <- function(ns) {
   shiny::tags$p(
     "Using example dataset attached to package",
@@ -423,38 +397,6 @@ save_cells_info <- function(dir, ds_name) {
       shiny::tagList("Cells files of other datasets here:",
                      shiny::tags$code(toString(fs::path_file(cells$file))))
     }
-  )
-}
-
-# create modal to confirm closing the app with unsaved changes
-close_modal <- function(ns) {
-  shiny::modalDialog(
-    title = "Quit app",
-    "There are unsaved changes. Only saving writes them to file. Quitting also
-     returns the edited data as the result of launch_flags_app().",
-    footer = shiny::tagList(
-      shiny::modalButton("Cancel"),
-      shiny::actionButton(ns("close_nosave"), "Quit without saving", class = "btn-outline-secondary"),
-      shiny::actionButton(ns("close_save"), "Save and quit", class = "btn-secondary")
-    )
-  )
-}
-
-# modal shown when loading data or closing the app in a window while another
-# window of the app holds data
-other_window_modal <- function(action = c("load", "close")) {
-  action <- match.arg(action)
-  shiny::modalDialog(
-    title = "Data loaded in another window",
-    switch(action,
-      load = "Data is already loaded in another window of this app, and only
-              one window can hold data. Continue in that window. Closing this 
-              tab will not quit the app.",
-      close = "Data is loaded in another window of this app. Quit the app from
-               that window. Closing this window does not affect the other one."
-    ),
-    easyClose = TRUE,
-    footer = shiny::modalButton("OK")
   )
 }
 

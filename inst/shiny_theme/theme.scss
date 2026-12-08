@@ -320,6 +320,11 @@ $ring-on-dark:   white;
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* shinyFiles save dialog: the Bootstrap 3 feedback icon has no place in
+   Bootstrap 5; the "Overwrite" button already flags an existing file */
+#filenameWarn {
+  display: none;
+}
 /* checkboxes, radio buttons and switches in the berry action colour;
    ring on keyboard focus only */
 .shiny-input-container .checkbox input,

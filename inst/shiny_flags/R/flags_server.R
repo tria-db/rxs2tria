@@ -69,11 +69,7 @@ flags_server <- function(id, main_session, comments_out) {
     pending_rwl_export <- shiny::reactiveVal(NULL)
 
     # LOAD INPUT DATA ----------------------------------------------------------
-    # only one window of the app may hold data (cf. app_state)
-    other_has_data <- function() {
-      !is.null(app_state$data_session) &&
-        !identical(app_state$data_session, main_session$token)
-    }
+    # only one window of the app may hold data (cf. app_state, other_has_data())
 
     # data passed to launch_flags_app() (NULL if none), an option of the
     # input modal
@@ -120,7 +116,7 @@ flags_server <- function(id, main_session, comments_out) {
 
     # input modal on start (and page reload), unless another window holds data
     shiny::observeEvent(TRUE, once = TRUE, {
-      if (other_has_data()) {
+      if (other_has_data(app_state, main_session)) {
         shiny::showModal(other_window_modal("load"))
       } else {
         show_input_modal()
@@ -129,7 +125,7 @@ flags_server <- function(id, main_session, comments_out) {
 
     # open input modal when button open_input_modal is clicked
     shiny::observe({
-      if (other_has_data()) {
+      if (other_has_data(app_state, main_session)) {
         shiny::showModal(other_window_modal("load"))
       # warn before discarding unsaved edits
       } else if (unsaved()) {
@@ -261,7 +257,7 @@ flags_server <- function(id, main_session, comments_out) {
     # when inputs are confirmed, load data (unless another window loaded data
     # while the input modal was open)
     shiny::observe({
-      if (other_has_data()) {
+      if (other_has_data(app_state, main_session)) {
         shiny::showModal(other_window_modal("load"))
         return()
       }
@@ -1265,10 +1261,7 @@ flags_server <- function(id, main_session, comments_out) {
         dplyr::mutate(dplyr::across(dplyr::any_of(logical_col_names), as.logical))
     })
 
-    # user edits (edit, paste, autofill) send their changes, loading data does not
-    shiny::observe({
-      if (!is.null(input$img_flags$changes$changes)) unsaved(TRUE)
-    }) |> shiny::bindEvent(input$img_flags)
+    observe_hot_edits(input, "img_flags", unsaved)
 
     # update rings_data_edited with the edited flags from the hot
     shiny::observe({
@@ -1566,7 +1559,7 @@ flags_server <- function(id, main_session, comments_out) {
     }) |> shiny::bindEvent(input$save_confirm)
 
     # unsaved indicator: dot on the save button, title prefix and leave-page
-    # guard (www/js/unsaved.js), save state in the save button tooltip
+    # guard (inst/shiny_theme/js/unsaved.js), save state in the save button tooltip
     shiny::observe({
       session$sendCustomMessage("unsaved", list(id = ns("save_btn"), unsaved = unsaved()))
       tooltip <- if (unsaved()) {
@@ -1591,25 +1584,14 @@ flags_server <- function(id, main_session, comments_out) {
     close_app <- function() {
       session$sendCustomMessage("unsaved", list(id = ns("save_btn"), unsaved = FALSE))
       result <- flags_result()
-      shiny::showModal(shiny::modalDialog(
-        title = "App quit",
-        if (!is.null(result)) {
-          shiny::p(shiny::HTML(
-            "The edited data is the result of <code>launch_flags_app()</code>.
-             If you did not assign it (e.g. <code>flags &lt;- launch_flags_app()</code>),
-             run <code>flags &lt;- .Last.value</code> straight away."
-          ))
-        },
-        shiny::p("You can close this tab."),
-        footer = NULL
-      ))
+      shiny::showModal(quit_modal(!is.null(result), "launch_flags_app()", "flags"))
       shiny::stopApp(result)
     }
 
     # close directly, or ask to save first if there are unsaved changes; not
     # from a window without data while another holds data
     shiny::observe({
-      if (other_has_data()) {
+      if (other_has_data(app_state, main_session)) {
         shiny::showModal(other_window_modal("close"))
       } else if (unsaved()) {
         shiny::showModal(close_modal(ns))
@@ -1633,21 +1615,7 @@ flags_server <- function(id, main_session, comments_out) {
     # closing the window with data, or the last window, also ends the app
     # (returning this window's data), unless a new session connects within a
     # few seconds (page reload, which discards the edits)
-    app_state$n_open <- app_state$n_open + 1L
-    app_state$n_started <- app_state$n_started + 1L
-    session$onSessionEnded(function() {
-      app_state$n_open <- app_state$n_open - 1L
-      had_data <- identical(app_state$data_session, main_session$token)
-      if (had_data) app_state$data_session <- NULL
-      result <- shiny::isolate(flags_result())
-      n_started <- app_state$n_started
-      later::later(function() {
-        if (app_state$running && app_state$n_started == n_started &&
-              (had_data || app_state$n_open == 0L)) {
-          shiny::stopApp(result)
-        }
-      }, delay = 3)
-    })
+    track_app_session(app_state, main_session, flags_result)
 
     # EXPORT RWL ---------------------------------------------------------------
     # build the rwl for the current selection (incl. live edits and

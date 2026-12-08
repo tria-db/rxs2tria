@@ -1,16 +1,17 @@
-# APP STATE ------------------
-# shared by all sessions (browser windows) of an app run, cf. the closing logic
-# in flags_server.R: data_session is the token of the only session allowed to
-# hold data; n_open and n_started count the open and ever started sessions (a
-# page reload starts a new session); running is FALSE once this app run
-# stopped, so that a pending stop cannot hit an app launched shortly after in
-# the same R session
-app_state <- new.env()
-app_state$data_session <- NULL
-app_state$n_open <- 0L
-app_state$n_started <- 0L
-app_state$running <- TRUE
-shiny::onStop(function() app_state$running <- FALSE)
+# SHARED HELPERS ------------------
+# R/app_helpers.R in the package
+safe_block <- rxs2tria:::safe_block
+other_has_data <- rxs2tria:::other_has_data
+track_app_session <- rxs2tria:::track_app_session
+observe_hot_edits <- rxs2tria:::observe_hot_edits
+close_modal <- rxs2tria:::close_modal
+quit_modal <- rxs2tria:::quit_modal
+other_window_modal <- rxs2tria:::other_window_modal
+folder_row <- rxs2tria:::folder_row
+folder_path_ui <- rxs2tria:::folder_path_ui
+
+# shared by all sessions (browser windows) of this app run
+app_state <- rxs2tria:::new_app_state()
 
 # COLORS ------------------
 # chrome palette and theme: R/app_theme.R in the package
@@ -198,75 +199,6 @@ bench_button <- function(id, icon, tooltip, label = NULL) {
     ),
     tooltip,
     placement = "bottom" # not beside, where it would cover the next button
-  )
-}
-
-# wrapper for an error message
-show_error_modal <- function(title, message) {
-  if (shiny::isRunning()) {
-    shiny::showModal(shiny::modalDialog(
-      title = title,
-      # keep the line breaks of the message (cli bullets and hints)
-      shiny::div(message, style = "white-space: pre-line;"),
-      easyClose = TRUE,
-      footer = NULL
-    ))
-  } else {
-    message(sprintf("[ERROR] %s: %s", title, message))
-  }
-}
-
-# wrapper for a warning notification
-show_warning_notification <- function(message) {
-  if (shiny::isRunning()) {
-    # keep the line breaks of the message (cli bullets and hints)
-    shiny::showNotification(shiny::div(message, style = "white-space: pre-line;"),
-                            type = "warning")
-  } else {
-    message(sprintf("[WARNING] %s", message))
-  }
-}
-
-# log a caught condition to the console (history of the app's errors and
-# warnings, with cli formatting)
-log_condition <- function(type, title, cnd) {
-  message(format(Sys.time(), "%H:%M:%S"), " [flags app] ", type, ": ", title, "\n",
-          conditionMessage(cnd))
-}
-
-# Safely try to run a given expression without crashing the app
-# run the expr in the given block
-# and catch errors and warnings, showing them in a modal dialog or notification
-# in case of a warning, the rest of the block is still executed
-# in case of an error, the block is exited, returning NULL, and the error is shown in a modal dialog
-# if propagate_err = FALSE, the parent context will not receive an error and execution continues with the NULL return from the current block
-# modal dialog is shown only if the error is not already a modal_shown class, so only for the lowest level
-safe_block <- function(expr,
-                       err_title = "Error", err_message = "An error occurred:",
-                       propagate_err = TRUE,
-                       warn_message = "A warning occurred:") {
-  tryCatch(
-    withCallingHandlers(
-      expr,
-      warning = function(w) {
-        log_condition("Warning", warn_message, w)
-        # full message: for cli warnings, w$message is only the first line
-        show_warning_notification(paste(warn_message, cli::ansi_strip(conditionMessage(w))))
-        rlang::cnd_muffle(w) # muffle warnings so they don't propagate up
-      }
-    ),
-    error = function(e) {
-      if (!inherits(e, "modal_shown")) {
-        log_condition("Error", err_title, e)
-        # full message: for cli errors, e$message is only the first line
-        show_error_modal(err_title, paste(err_message, cli::ansi_strip(conditionMessage(e))))
-        e <- structure(e, class = c("modal_shown", class(e)))
-      }
-      if (propagate_err) {
-        stop(e)  # re-throw error in parent context
-      }
-      return(NULL)
-    }
   )
 }
 
