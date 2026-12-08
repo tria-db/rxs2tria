@@ -2,7 +2,7 @@
 
 
 # SERVER -----------------------------------------------------------------------
-dataset_server <- function(id, main_session, dataset_tbls_in) {
+dataset_server <- function(id, main_session, dataset_tbls_in, unsaved) {
   shiny::moduleServer(id, function(input, output, session) {
     ns <- session$ns
 
@@ -23,6 +23,38 @@ dataset_server <- function(id, main_session, dataset_tbls_in) {
     fund_renderers   <- build_tbl_renderers(fund_tbl_props)
     relres_renderers <- build_tbl_renderers(relres_tbl_props)
 
+    # field value as text, "" if missing
+    as_text <- function(x) if (length(x) == 0 || all(is.na(x))) "" else as.character(x)
+
+    # USER EDITS ---------------------------------------------------------------
+    # in the tables (cf. observe_hot_edits())
+    for (tbl in c("author_table", "funding_table", "relres_table")) {
+      observe_hot_edits(input, tbl, unsaved)
+    }
+
+    # in the dataset fields: only values differing from the loaded ones, so the
+    # field updates on load do not count (missing and empty are equal, missing
+    # access is the default "public", cf. the load below)
+    ds_fields <- c("ds_name", "ds_title", "description", "ds_access", "ds_license",
+                   "embargoed_until", "acknowledgements")
+    purrr::walk(ds_fields, function(f) {
+      shiny::observe({
+        loaded <- as_text(dataset_tbls_in()$dataset[[f]])
+        if (f == "ds_access" && loaded == "") loaded <- "public"
+        if (!identical(as_text(input[[f]]), loaded)) unsaved(TRUE)
+      }) |> shiny::bindEvent(input[[f]], ignoreInit = TRUE)
+    })
+
+    # by the buttons changing tables (also if nothing changes, e.g. no unique
+    # ORCID result or no row selected); one observer per button, as buttons in
+    # modals are re-created with value 0
+    edit_btns <- c("btn_trans_ror", "btn_orcid_tbl", "btn_trans_orcid", "btn_trans_doi",
+                   "btn_add_author", "btn_del_author", "btn_add_fund", "btn_del_fund",
+                   "btn_add_res", "btn_del_res")
+    purrr::walk(edit_btns, function(b) {
+      shiny::observe(unsaved(TRUE)) |> shiny::bindEvent(input[[b]], ignoreInit = TRUE)
+    })
+
     # mock event to close ROR tab on start of app
     shiny::observe({
       bslib::accordion_panel_close(id = 'search_tools', values = TRUE)
@@ -39,26 +71,20 @@ dataset_server <- function(id, main_session, dataset_tbls_in) {
           cli::cli_abort("Dataset table has {nrow(ds_data)} rows")
         }
 
-        if (shiny::isTruthy(ds_data$ds_name)) {
-          shiny::updateTextInput(session, "ds_name", value = ds_data$ds_name)
+        # all fields set, cleared if not in the data (else the values of a
+        # previous load, or restored by the browser on page reload, stay);
+        # missing access as the default "public"
+        shiny::updateTextInput(session, "ds_name", value = as_text(ds_data$ds_name))
+        shiny::updateTextAreaInput(session, "ds_title", value = as_text(ds_data$ds_title))
+        shiny::updateTextAreaInput(session, "acknowledgements",
+                                   value = as_text(ds_data$acknowledgements))
+        shiny::updateTextAreaInput(session, "description", value = as_text(ds_data$description))
+        access <- if (shiny::isTruthy(ds_data$ds_access)) ds_data$ds_access else "public"
+        if (!access %in% c("public", "restricted")) {
+          cli::cli_abort("Invalid access option {access}")
         }
-        if (shiny::isTruthy(ds_data$ds_title)) {
-          shiny::updateTextAreaInput(session, "ds_title", value = ds_data$ds_title)
-        }
-        if (shiny::isTruthy(ds_data$acknowledgements)) {
-          shiny::updateTextAreaInput(
-            session, "acknowledgements", value = ds_data$acknowledgements
-          )
-        }
-        if (shiny::isTruthy(ds_data$ds_access)) {
-          if (ds_data$ds_access %in% c("public", "restricted")) {
-            shiny::updateRadioButtons(session, "ds_access", selected = ds_data$ds_access)
-          } else {
-            cli::cli_abort("Invalid access option {ds_data$ds_access}")
-          }
-        }
+        shiny::updateRadioButtons(session, "ds_access", selected = access)
 
-        # licence and embargo date always updated, cleared if not in the file
         shiny::updateSelectizeInput(
           session, "ds_license",
           selected = if (shiny::isTruthy(ds_data$ds_license)) ds_data$ds_license else ""
@@ -69,13 +95,9 @@ dataset_server <- function(id, main_session, dataset_tbls_in) {
           cli::cli_warn("Embargo date applies only to restricted datasets.")
           embargo <- NA
         }
-        shiny::updateDateInput(session, "embargoed_until", value = embargo)
-
-        if (shiny::isTruthy(ds_data$description)) {
-          shiny::updateTextAreaInput(
-            session, "description", value = ds_data$description
-          )
-        }
+        # value = NA clears the date, but shiny:::dateYMD() warns that it
+        # cannot format NA
+        suppressWarnings(shiny::updateDateInput(session, "embargoed_until", value = embargo))
       }, err_message = "Some dataset fields could not be updated", propagate_err = FALSE)
 
       authors_in <- dataset_tbls_in()$authors

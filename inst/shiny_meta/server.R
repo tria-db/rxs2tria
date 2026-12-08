@@ -24,17 +24,21 @@ server <- function(input, output, session) {
 
 
   # SERVER MODULES -------------------------------------------------------------
-  start_out <- start_server('start', session)
+  # user edits since load or last save (set in the modules, reset on load and
+  # save in summary_server())
+  unsaved <- shiny::reactiveVal(FALSE)
+
+  start_out <- start_server('start', session, unsaved)
 
   # TODO: add: species info, countries_sf vars as inputs
-  dataset_out <- dataset_server('ds', session, start_out$dataset_tbls)
+  dataset_out <- dataset_server('ds', session, start_out$dataset_tbls, unsaved)
 
   site_out <- site_server('site', session,
                           start_out$images, start_out$site_tbls,
-                          countries_list)
+                          countries_list, unsaved)
 
   summary_server('summary', session,
-                 start_out, dataset_out, site_out)
+                 start_out, dataset_out, site_out, unsaved)
 
 
   # footer ---------------------------------------------------------------------

@@ -112,9 +112,11 @@ dataset_ui <- function(id) {
             placeholder = "If applicable, acknowledge the contributions of specific colleagues, institutions, or agencies that aided these research efforts. Note that all authors and funding sources must be listed separately below."),
           shiny::conditionalPanel(
             condition = "input.ds_access == 'restricted'",
-            shiny::dateInput(ns("embargoed_until"),
+            # empty at start: value = NA works, but shiny:::dateYMD() warns
+            # that it cannot format NA
+            suppressWarnings(shiny::dateInput(ns("embargoed_until"),
                       "Select an embargo date",
-                      value = NA),
+                      value = NA)),
             shiny::span(shiny::tags$i("For embargoed datasets, only the metadata will be accessible via TRIA while the data remain restricted (\"All rights reserved\"). ",
                         "The selected license applies once you lift the embargo and the data become open access; leave it empty if not yet decided.")),
             ns=shiny::NS(id))

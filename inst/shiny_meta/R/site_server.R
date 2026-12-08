@@ -1,5 +1,5 @@
 # SERVER -----------------------------------------------------------------------
-site_server <- function(id, main_session, images_in, site_tbls_in, countries_list) {
+site_server <- function(id, main_session, images_in, site_tbls_in, countries_list, unsaved) {
   shiny::moduleServer(id, function(input, output, session) {
     ns <- session$ns
 
@@ -7,6 +7,11 @@ site_server <- function(id, main_session, images_in, site_tbls_in, countries_lis
     shiny::observe({
       bslib::accordion_panel_close(id = 'map_acc', values = TRUE)
     }) |> shiny::bindEvent(1) # to fire the event once at startup
+
+    # user edits in the tables (cf. observe_hot_edits())
+    for (tbl in c("site_table", "tree_table", "wp_table", "slide_table")) {
+      observe_hot_edits(input, tbl, unsaved)
+    }
 
     # initialize reactiveVals (responding to changes in input data)
     site_data_in <- shiny::reactiveVal(NULL)

@@ -1,3 +1,9 @@
+# load button, separate from start_ui() to be placed in any sidebar
+start_load_ui <- function(id) {
+  ns <- shiny::NS(id)
+  shiny::actionButton(ns("btn_input"), "Load input data", icon = shiny::icon('file-arrow-up'), class = "btn-secondary")
+}
+
 start_ui <- function(id) {
   ns <- shiny::NS(id)
 
@@ -10,11 +16,11 @@ start_ui <- function(id) {
       # card to load input data ------------------------------------------------
       shiny::tags$p(
         "You can start a new submission from the raw ROXAS metadata collected
-        into a", shiny::code('QWAimages'), "object, or continue editing a", 
-        shiny::code('QWAmetadata'), "object. Load data either from file or from 
-        the current R environment."),
-       
-      shiny::actionButton(ns("btn_input"), "Load input data", icon = shiny::icon('file-arrow-up'), class = "btn-secondary"),
+        into a", shiny::code('QWAimages'), "object, or continue editing a",
+        shiny::code('QWAmetadata'), "object. Load data from file, or pass it with",
+        shiny::code('launch_metadata_app(meta)'), "when launching the app."),
+
+      start_load_ui(id),
 
       bslib::card(
         class = 'card-note',
