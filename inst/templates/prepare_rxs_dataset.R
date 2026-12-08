@@ -78,15 +78,14 @@ write_QWAimages(rxs_images, paste0(path_out, "example_dataset_QWAimages.csv.gz")
 # To provide the site-, tree-, woodpiece-, slide-, and dataset-level metadata
 # required for a TRIA submission, use the interactive Shiny app.
 # The starting point for the app is a QWAimages object such as `rxs_images`
-# derived above. The output is a full QWAmetadata object, which can be exported
-# to a .json file. It is also possible to re-load a (partially completed)
-# QWAmetadata object in the app and continue editing.
-# Since it's run locally, the app can access objects such as `rxs_images` from the
-# current environment, in addition to loading input data from .csv or .json files.
-launch_metadata_app()
+# derived above, passed as `meta` (or loaded from a .csv or .json file in the
+# app). The output is a full QWAmetadata object, saved to a .json file in the
+# app and returned when quitting the app. It is also possible to re-load a
+# (partially completed) QWAmetadata object in the app and continue editing.
+QWA_meta <- launch_metadata_app(meta = rxs_images, dir = path_out)
 
-# After exporting the completed QWAmetadata and closing the Shiny app, you may
-# read it in your R session with (not required for the steps below):
+# Alternatively, read the saved QWAmetadata in your R session with (not
+# required for the steps below):
 # QWA_meta <- read_QWAmetadata(paste0(path_out, "example_dataset_QWAmetadata.json"))
 
 # ------------------------------------------------------------------------------

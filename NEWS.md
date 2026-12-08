@@ -10,6 +10,8 @@
 * `launch_flags_app(data, meta, profile, dir)` offers the given objects as input, replacing loading by object names in the app; loading from files is by folder. The save dialog writes the components of the dataset (rings, cells, images metadata, profile) to a folder, and closing the app returns `list(data, meta, profile)` with the edits.
 * Docs: new article `vignette("update-combine")` for updating and combining data; `vignette("QWAdata")` lists all cells and rings columns from the schemas.
 * Metadata app: same layout and theme as the flags app (one shared theme), removed Crossref citation search, and switched other API requests to use `httr2` instead of superseded `httr`.
+* `launch_metadata_app(meta, dir)` offers the given object as input, replacing loading by object name in the app and `server_run`. "Save" / "Save as…" write the metadata to a file chosen in a dialog (default `{ds_name}_QWAmetadata.json`) instead of a download, with an unsaved-changes indicator; "Quit app" or closing the tab returns the `QWAmetadata`. `dir` of both `launch_*_app()` functions requires the data.
+* Metadata app fixes: dataset fields no longer keep values of previously loaded data; no warning about the empty embargo date.
 
 # rxs2tria 0.1.4
 
