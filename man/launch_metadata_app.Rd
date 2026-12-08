@@ -4,12 +4,29 @@
 \alias{launch_metadata_app}
 \title{Launch the metadata Shiny app}
 \usage{
-launch_metadata_app(server_run = FALSE)
+launch_metadata_app(meta = NULL, dir = NULL)
 }
 \arguments{
-\item{server_run}{Logical; if \code{TRUE}, runs the app in server mode (for
-hosting on a Shiny server).}
+\item{meta}{Optional \link{QWAimages} or \link{QWAmetadata} object to open the app
+with.}
+
+\item{dir}{Folder path to use as default value when saving the edited \code{meta}
+to file in the app; defaults to the working directory. Requires \code{meta}.}
+}
+\value{
+Invisibly, the \link{QWAmetadata} object of the data loaded last, with
+the edits made in the app. \code{NULL} if no data was loaded.
 }
 \description{
-Launch the metadata Shiny app
+The app may be used to provide all the required and optional metadata for a
+TRIA submission, see \code{vignette("metadata-app")}.
+
+The app asks for the input data on start: the object given in \code{meta}, a
+file, or the example data. Only one window of the app can hold data per
+R session.
+
+The app returns the edited metadata when it is quit with "Quit app" or by
+closing the browser tab. Assign the result to keep it, or use \code{.Last.value}
+straight after the app quits. Saving to file in the app keeps the edits if
+the app or the R session stops otherwise.
 }

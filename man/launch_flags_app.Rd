@@ -15,25 +15,29 @@ launch_flags_app(data = NULL, meta = NULL, profile = NULL, dir = NULL)
 
 \item{profile}{Optional sector \link{QWAprofile}. Requires \code{data}.}
 
-\item{dir}{Folder to save to; defaults to the working directory.}
+\item{dir}{Folder to save \code{data} to; defaults to the working directory.
+Requires \code{data}.}
 }
 \value{
 Invisibly, a list of the data loaded last: \code{data}, a \link{QWAdata}
-object with the rings with the ring flags and, if passed in \code{data}, the
+object with the rings with the edited flags and, if passed in \code{data}, the
 cells (else \code{NULL}); \code{meta}, the \link{QWAimages} or \link{QWAmetadata} object as
 loaded, with the \code{comment_handled} column if image comments were
 reviewed (\code{NULL} if none loaded); \code{profile}, the \link{QWAprofile} as loaded
-(or \code{NULL}). \code{NULL} if no data was loaded. Update the rings in R with
-\code{QWA_data$rings <- out$data$rings}.
+(or \code{NULL}). \code{NULL} if no data was loaded.
 }
 \description{
+The app may be used to inspect the ring and cell measurement series (cells
+aggregated to sector profiles), spot missing sections or dating problems,
+and to flag rings with quality issues or discrete features, see
+\code{vignette("flags-app")}.
+
 The app asks for the input data on start: the objects given in \code{data},
 \code{meta} and \code{profile}, files, or the example data. Only one window of the
-app can hold data.
-}
-\details{
+app can hold data per R session.
+
 The app returns the edited data when it is quit with "Quit app" or by
 closing the browser tab. Assign the result to keep it, or use \code{.Last.value}
-straight after the app quits. Saving to file in the app keeps the edits if the
-app or the R session stops otherwise.
+straight after the app quits. Saving to file in the app keeps the edits if
+the app or the R session stops otherwise.
 }

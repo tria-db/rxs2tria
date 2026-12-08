@@ -30,7 +30,7 @@ validated zip of supplementary files) ready on disk.
 ## Final files
 
 The submitted files can be written in R (`write_QWAmetadata()`,
-`write_QWAdata()`) or saved from the apps: the metadata app exports the
+`write_QWAdata()`) or saved from the apps: the metadata app saves the
 `QWAmetadata` `.json`, and the save dialog of the flags app can write the
 rings together with the cells and the images metadata. Make sure they
 come from the final objects: after the metadata app, continue with
@@ -45,9 +45,8 @@ Check the final files before submitting (Step 8 of `vignette("workflow")`).
 
 A submission consists of:
 
-1. **The `QWAmetadata` `.json`**: exported from the Shiny metadata app
-   (`<date>_TRIA_<ds_name>_collected_metadata.json`) or written with
-   `write_QWAmetadata()`.
+1. **`{dataset_name}_QWAmetadata.json`**: saved from the Shiny metadata
+   app or written with `write_QWAmetadata()`.
 2. **`{dataset_name}_QWAcells.csv(.gz)`** and
    **`{dataset_name}_QWArings.csv(.gz)`**: written with
    `write_QWAdata()` or the save dialog of the Shiny flags app, if it was

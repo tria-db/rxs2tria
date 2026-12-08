@@ -175,13 +175,14 @@ To provide the site-, tree-, woodpiece-, slide-, and dataset-level
 metadata required for a TRIA submission, use the interactive metadata
 Shiny app. It takes a `QWAimages` object as its starting point and
 guides you through filling in the required fields. The output is a full
-`QWAmetadata` object, which is exported as a `.json` file. Partially
-completed submissions can be reloaded and continued at any time.
+`QWAmetadata` object, saved as a `.json` file in the app and returned
+when quitting the app. Partially completed submissions can be reloaded
+and continued at any time.
 
 ```{r, eval = FALSE}
-launch_metadata_app()
+QWA_meta <- launch_metadata_app(meta = rxs_images, dir = path_out)
 
-# After exporting and closing the app, optionally read the result back:
+# Alternatively, read the saved file back:
 # QWA_meta <- read_QWAmetadata("path/to/output_data/example_dataset_QWAmetadata.json")
 ```
 

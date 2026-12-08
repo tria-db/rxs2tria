@@ -231,7 +231,7 @@ button marks unsaved changes.
 
 *(screenshot: save as modal)*
 
-Click **Close app** (or close the browser tab) to stop the app and
+Click **Quit app** (or close the browser tab) to stop the app and
 return the data loaded last, with the edits, to R: a list with `data`
 (a `QWAdata` object with the edited rings, and the cells if passed to
 the app), `meta` (the images metadata as loaded, with `comment_handled`)
@@ -241,7 +241,7 @@ and `profile`:
 QWA_data$rings <- flags_out$data$rings
 ```
 
-With unsaved changes, **Close app** offers to save first. The saved
+With unsaved changes, **Quit app** offers to save first. The saved
 files keep your edits if the app or the R session stops otherwise.
 
 ---

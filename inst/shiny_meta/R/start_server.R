@@ -1,14 +1,20 @@
 # MODULE SERVER ----------------------------------------------------------------
-start_server <- function(id, main_session) {
+start_server <- function(id, main_session, unsaved) {
   shiny::moduleServer(id, function(input, output, session) {
     ns <- session$ns
 
-    # reactive container for input data
+    # reactive container for input data; datafiles: only in TRIA dataset
+    # files, not edited in the app; n_loads: counts the loads; file: the loaded
+    # file (NULL for launch and example data), dir: default folder to save to
     input_meta <- shiny::reactiveValues(
       source = "Please select input source and load data",
       images = NULL,
       dataset_tbls = NULL,
-      site_tbls = NULL
+      site_tbls = NULL,
+      datafiles = NULL,
+      n_loads = 0,
+      file = NULL,
+      dir = NULL
     )
 
     # next button
@@ -24,14 +30,39 @@ start_server <- function(id, main_session) {
 
 
     # LOAD INPUT DATA ----------------------------------------------------------
+    # data passed to launch_metadata_app() (NULL if none), an option of the
+    # input modal
+    launch_input <- shiny::getShinyOption("meta_input")
+    launch_call <- shiny::getShinyOption("meta_call")
+    launch_wd <- shiny::getShinyOption("launch_wd", default = getwd())
+
+    # show the input modal; the counter re-checks its Proceed button
+    input_modal_shown <- shiny::reactiveVal(0)
+    show_input_modal <- function() {
+      shiny::showModal(input_source_modal(ns, launch_input))
+      input_modal_shown(shiny::isolate(input_modal_shown()) + 1)
+    }
+
+    # input modal on start (and page reload), unless another window holds data
+    # (only one window of the app may hold data, cf. app_state)
+    shiny::observeEvent(TRUE, once = TRUE, {
+      if (other_has_data(app_state, main_session)) {
+        shiny::showModal(other_window_modal("load"))
+      } else {
+        show_input_modal()
+      }
+    })
+
     shiny::observeEvent(input$btn_input, {
-      # warn before overwriting existing data
-      if (!is.null(input_meta$images)) {
+      if (other_has_data(app_state, main_session)) {
+        shiny::showModal(other_window_modal("load"))
+      # warn before discarding unsaved edits
+      } else if (unsaved()) {
         shiny::showModal(
           shiny::modalDialog(
             title = "Warning",
             "This action overwrites any existing inputs provided in the app,
-            including any data already provided in the other tabs.
+            including any unsaved edits in the other tabs.
             Are you sure you want to proceed?",
             footer = shiny::tagList(
               shiny::modalButton("Cancel"),
@@ -40,67 +71,83 @@ start_server <- function(id, main_session) {
           )
         )
       } else {
-        # input source modal
-        show_input_modal(ns)
+        show_input_modal()
       }
     })
 
     # if overwrite confirmed, also show input source modal
     shiny::observeEvent(input$confirm_overwrite, {
       shiny::removeModal()
-      show_input_modal(ns)
+      show_input_modal()
     })
 
     # ui to provide input data based on selected option
     output$load_details_ui <- shiny::renderUI({
       shiny::req(input$load_type)
-      if (input$load_type == "env"){
-        if (!server_run){
-          shiny::textInput(ns("input_name"), "Provide the name of the object in your current R environment", value = "rxs_images")
-        } else {
-          shiny::tags$i("Only possible for local runs.")
-        }
-      } else if (input$load_type == "file") {
-        shiny::fileInput(ns("input_file"), "Load data from file (.json, .csv)", accept = c(".json", ".csv"))
-      } else { # example
-        NULL
-      }
+      switch(input$load_type,
+        "launch" = shiny::tagList(
+          shiny::tags$p("Data will be loaded according to your launch call:"),
+          shiny::tags$code(launch_call)
+        ),
+        "file" = file_row(ns("input_file"), ns("input_file_path"),
+                          "Select a QWAmetadata (.json) or QWAimages (.csv) file"),
+        "example" = shiny::tags$p(
+          "Using example dataset attached to package", shiny::tags$code("rxs2tria")
+        )
+      )
     })
 
+    # file choice of the input modal (cf. file_row())
+    file_roots <- c(
+      "Working directory" = launch_wd,
+      Home = fs::path_home(),
+      shinyFiles::getVolumes()()
+    )
+    shinyFiles::shinyFileChoose(input, "input_file", roots = file_roots, session = session,
+                                filetypes = c("json", "csv", "gz"))
+    # chosen file, NULL until a file is chosen
+    sel_file <- shiny::reactive({
+      if (!is.list(input$input_file)) return(NULL)
+      path <- as.character(shinyFiles::parseFilePaths(file_roots, input$input_file)$datapath)
+      if (length(path) == 1) path
+    })
+    output$input_file_path <- shiny::renderUI(folder_path_ui(sel_file(), empty = "No file chosen"))
+
+    # Proceed only with a chosen file (re-checked whenever the modal opens,
+    # cf. show_input_modal())
+    shiny::observe({
+      input_modal_shown()
+      ok <- !identical(input$load_type, "file") || !is.null(sel_file())
+      shinyjs::toggleState("confirm_input", condition = ok)
+    })
+
+    # when inputs are confirmed, load data (unless another window loaded data
+    # while the input modal was open)
     shiny::observeEvent(input$confirm_input, {
+      if (other_has_data(app_state, main_session)) {
+        shiny::showModal(other_window_modal("load"))
+        return()
+      }
       safe_block({
-        if (input$load_type == "env") {
-          if (is.null(input$input_name) || is.na(input$input_name) || input$input_name == "") {
-            stop("Please provide input source.")
+        file <- if (input$load_type == "file") sel_file()
+        res <- switch(input$load_type,
+          "launch" = launch_input,
+          "file" = if (grepl("\\.json(\\.gz)?$", file, ignore.case = TRUE)) {
+            rxs2tria::read_QWAmetadata(file)
           } else {
-            res <- get_from_env(input$input_name, envir = .GlobalEnv)
-            source <- glue::glue("object from current R enviornment: {input$input_name}")
-            if (inherits(res, "data.frame")) {
-              validated <- rxs2tria::QWAmetadata(images = res) |> complete_QWAmetadata_quiet()
-            } else { # assume list/QWAmetadata object
-              validated <- rxs2tria::as_QWAmetadata(res) |> complete_QWAmetadata_quiet()
-            }
-          }
-        } else if (input$load_type == "file") {
-          if (!shiny::isTruthy(input$input_file)) {
-            stop("Please provide input source.")
-          } else {
-            ext <- tools::file_ext(input$input_file$datapath)
-            if (ext == "csv"){
-              df <- rxs2tria::read_QWAimages(input$input_file$datapath)
-              validated <- rxs2tria::QWAmetadata(images = df) |> complete_QWAmetadata_quiet()
-            } else {
-              res <- rxs2tria::read_QWAmetadata(input$input_file$datapath)
-              validated <- res |> complete_QWAmetadata_quiet()
-            }
-            source <- glue::glue("read from file {input$input_file$name}")
-          }
-        } else {
-          example_file <- system.file("extdata", "TRIA_example_QWAmetadata.json", package = "rxs2tria")
-          res <- rxs2tria::read_QWAmetadata(example_file)
-          validated <- res |> complete_QWAmetadata_quiet()
-          source <- glue::glue("example dataset")
-        }
+            rxs2tria::read_QWAimages(file)
+          },
+          "example" = rxs2tria::read_QWAmetadata(
+            system.file("extdata", "TRIA_example_QWAmetadata.json", package = "rxs2tria")
+          )
+        )
+        if (inherits(res, "QWAimages")) res <- rxs2tria::QWAmetadata(images = res)
+        validated <- complete_QWAmetadata_quiet(res)
+        source <- switch(input$load_type,
+          "launch" = glue::glue("passed from R session: {launch_call}"),
+          "file" = file,
+          "example" = "example dataset"
+        )
         # generate dataset description template if empty
         if (!shiny::isTruthy(validated$dataset$description)) {
           template <- generate_desc_template(validated$images)
@@ -111,6 +158,15 @@ start_server <- function(id, main_session) {
         input_meta$images <- validated$images
         input_meta$dataset_tbls <- validated[c("dataset","authors","funding","related")]
         input_meta$site_tbls <- validated[c("sites","trees","woodpieces","slides")]
+        input_meta$datafiles <- validated$datafiles
+        input_meta$n_loads <- input_meta$n_loads + 1
+        input_meta$file <- file
+        input_meta$dir <- switch(input$load_type,
+          "launch" = shiny::getShinyOption("launch_dir") %||% launch_wd,
+          "file" = fs::path_dir(file),
+          "example" = launch_wd
+        )
+        app_state$data_session <- main_session$token
 
         shiny::removeModal()
       }, err_title = "Error reading data", propagate_err = FALSE)
@@ -237,6 +293,8 @@ start_server <- function(id, main_session) {
       image_data_in(input_meta$images)
     })
 
+    observe_hot_edits(input, "image_table", unsaved)
+
     output$image_table <- rhandsontable::renderRHandsontable({
       shiny::validate(shiny::need(!is.null(image_data_in()), "No data to show"))
 
@@ -272,6 +330,12 @@ start_server <- function(id, main_session) {
     # return the input meta and val check for use in other tabs
     return(
       list(
+        has_data = shiny::reactive(!is.null(input_meta$images)),
+        # source of the loaded data, a new list on each load (cf. n_loads)
+        src = shiny::reactive(list(
+          n = input_meta$n_loads, file = input_meta$file, dir = input_meta$dir
+        )),
+        datafiles = shiny::reactive(input_meta$datafiles),
         images = image_data_out,
         dataset_tbls = shiny::reactive(input_meta$dataset_tbls),
         site_tbls = shiny::reactive(input_meta$site_tbls)

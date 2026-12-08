@@ -6,10 +6,11 @@
 * get_roxas_files() and compile_supplementary() now handle all ROXAS (AI)-supported image formats for the original images.
 * Fewer messages: lossless type conversions are no longer reported and duplicate warnings are grouped into one with affected entries listed. `check_QWAimages()` warns on images without settings or image file data and on missing or invalid `spatial_resolution`/`outmost_year`, the settings used in the data processing.
 * Flags app: species and site filters are multi-select, adjust to each other, and empty means all. The annotated image opens even when the original image is missing, preferred image type can be set. Refuses to load invalid QWA objects, as well as rings missing automatic flags, and images metadata not covering all rings images.
-* Flags app: new layout and theme (resizable plot, scrolling legend, column widths fitted to the window); column selection with flagged counts; unsaved-changes indicator, "Save" / "Save as…" and "Close app".
+* Flags app: new layout and theme (resizable plot, scrolling legend, column widths fitted to the window); column selection with flagged counts; unsaved-changes indicator, "Save" / "Save as…" and "Quit app".
 * `launch_flags_app(data, meta, profile, dir)` offers the given objects as input, replacing loading by object names in the app; loading from files is by folder. The save dialog writes the components of the dataset (rings, cells, images metadata, profile) to a folder, and closing the app returns `list(data, meta, profile)` with the edits.
 * Docs: new article `vignette("update-combine")` for updating and combining data; `vignette("QWAdata")` lists all cells and rings columns from the schemas.
-* Metadata app: same layout and theme as the flags app (one shared theme)
+* Metadata app: same layout and theme as the flags app (one shared theme and helpers), removed Crossref citation search, and switched to `httr2` for api requests.
+* `launch_metadata_app(meta, dir)` offers the given object as input, replacing loading by object name in the app (drop `server_run`). "Save" / "Save as…" write the metadata to a file chosen in a dialog (default `{ds_name}_QWAmetadata.json`), with an unsaved-changes indicator; "Quit app" or closing the tab returns the edited `QWAmetadata`.
 
 # rxs2tria 0.1.4
 

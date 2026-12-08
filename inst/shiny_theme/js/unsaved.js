@@ -1,4 +1,4 @@
-// unsaved changes indicator (see flags_server.R): while there are unsaved
+// unsaved changes indicator (see the app servers): while there are unsaved
 // edits, a dot on the save button (.has-unsaved), a "● " title prefix and a
 // leave-page guard
 $(function () {

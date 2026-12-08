@@ -28,19 +28,30 @@ get_funding_choices <- function(funding_df){
   return(stats::setNames(cb_vals, cb_names))
 }
 
+# perform an API request; on failure (HTTP error, timeout) notify and return NULL
+perform_api_request <- function(req, service) {
+  tryCatch(
+    httr2::req_perform(req),
+    error = function(e) {
+      shiny::showNotification(
+        paste0(service, " request failed: ", cli::ansi_strip(conditionMessage(e)), " Try again."),
+        type = "error", duration = 15)
+      NULL
+    }
+  )
+}
+
 ror_api_request <- function(search_string, country_code){
   search_url <- sprintf(
     'https://api.ror.org/v2/organizations?query=%s&filter=country.country_code:%s',
     URLencode(search_string), country_code)
   safe_block({
-    ror_res <- httr::GET(search_url, httr::timeout(10))
+    ror_resp <- httr2::request(search_url) |>
+      httr2::req_timeout(30) |>
+      perform_api_request("ROR")
+    if (is.null(ror_resp)) return(NULL)
 
-    if (httr::status_code(ror_res) != 200) {
-      shiny::showNotification("ROR API request failed. Try again.", type = "error")
-      return(NULL)
-    }
-
-    ror_data <- jsonlite::fromJSON(httr::content(ror_res, as = "text", encoding = "UTF-8"))
+    ror_data <- httr2::resp_body_json(ror_resp, simplifyVector = TRUE)
 
     if (ror_data$number_of_results == 0) {
       shiny::showNotification("No ROR results found. Try again.", type = "warning")
@@ -115,17 +126,15 @@ orcid_api_request <- function(search_string = NULL, last_name = NULL, first_name
     '&rows=50') # limit to 50 results
 
   safe_block({
-    # GET request
-    orcid_res <- httr::GET(search_url, httr::timeout(10))
-
-    if (httr::status_code(orcid_res) != 200) {
-      shiny::showNotification("ORCID API request failed. Try again.", type = "error")
-      return(NULL)
-    }
+    orcid_resp <- httr2::request(search_url) |>
+      httr2::req_headers(Accept = "text/csv") |>
+      httr2::req_timeout(30) |>
+      perform_api_request("ORCID")
+    if (is.null(orcid_resp)) return(NULL)
 
     # read all columns as character (consistent types for bind_rows of multiple results)
     orcid_data <- utils::read.csv(
-      text = httr::content(orcid_res, as = "text", encoding = "UTF-8"),
+      text = httr2::resp_body_string(orcid_resp),
       colClasses = "character")
 
     if (nrow(orcid_data) == 0) {
@@ -140,10 +149,12 @@ orcid_api_request <- function(search_string = NULL, last_name = NULL, first_name
         orcid_id = 'orcid',
         org_name = 'current.institution.affiliation.name',
         other_names = 'other.names') |>
+      # multiple values are separated by ",", commas within a value are escaped as "\,"
       # only use the first entry for email and affiliation
-      tidyr::separate(email, into = c("email"), sep = ",(?!\\s)", extra = "drop") |>
-      tidyr::separate(org_name, into = c("org_name"), sep = ",(?!\\s)", extra = "drop") |>
+      tidyr::separate(email, into = c("email"), sep = "(?<!\\\\),", extra = "drop") |>
+      tidyr::separate(org_name, into = c("org_name"), sep = "(?<!\\\\),", extra = "drop") |>
       dplyr::mutate(
+        dplyr::across(c(email, org_name, other_names), \(x) gsub("\\,", ",", x, fixed = TRUE)),
         # create orcid hyperlinks
         orcid = paste0("<a href='https://orcid.org/", orcid_id, "' target='_blank'>",orcid_id,"</a>"))
   },
@@ -161,53 +172,17 @@ doi_api_request <- function(doi_search_string) {
       warning("Invalid DOI format. Please check the DOI.")
       return(NULL)
     }
-    search_url <- sprintf(
-      'https://citation.doi.org/format?doi=%s&style=apa&lang=en-US',
-      URLencode(clean_doi)
-    )
-    doi_res <- httr::GET(search_url, httr::timeout(5))
-    if (httr::status_code(doi_res) != 200) {
-      warning("DOI API request failed with status code: ", httr::status_code(doi_res))
-      return(NULL)
-    }
-    doi_content <- trimws(httr::content(doi_res, as = "text", encoding = "UTF-8"))
+    # content negotiation via doi.org, redirects to the registration agency
+    doi_resp <- httr2::request(paste0("https://doi.org/", URLencode(clean_doi))) |>
+      httr2::req_headers(Accept = "text/x-bibliography; style=apa; locale=en-US") |>
+      httr2::req_timeout(30) |>
+      perform_api_request("DOI")
+    if (is.null(doi_resp)) return(NULL)
+
+    doi_content <- trimws(httr2::resp_body_string(doi_resp))
 
     tibble::tibble(doi = clean_doi, citation = doi_content)
   },
   err_title = "DOI API Request Error", err_message = "An error occurred while resolving the DOI:", propagate_err = FALSE
   )
-}
-
-cr_api_request <- function(search_string){
-  query <- trimws(search_string)
-
-  safe_block({
-    if (query == "") {
-      warning("Empty search string provided. Please check query input.")
-      return(NULL)
-    }
-
-    cr_works <- rcrossref::cr_works(flq = c(query.bibliographic = query), limit = 5)
-
-    if (cr_works$meta$total_results == 0) {
-      warning("No CrossRef results found. Try again.")
-      return(NULL)
-    }
-
-    # format citations one by one (cr_cn drops failed DOIs), fall back to title
-    dois <- cr_works$data$doi
-    titles <- cr_works$data$title %||% rep(NA_character_, length(dois))
-    citations <- purrr::map2_chr(dois, titles, \(doi, title) {
-      cit <- tryCatch(
-        rcrossref::cr_cn(doi, format = "text", style = "apa"),
-        error = \(e) NULL
-      )
-      if (length(cit) == 1 && !is.na(cit)) trimws(cit) else title
-    })
-
-    tibble::tibble(doi = dois, citation = citations)
-  },
-  err_title = "Crossref API Request Error", err_message = "An error occurred while querying Crossref:", propagate_err = FALSE
-  )
-
 }

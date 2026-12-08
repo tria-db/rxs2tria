@@ -20,6 +20,8 @@ ui <- bslib::page_navbar(
   # page-level assets (in `header` so they aren't treated as nav items)
   header = shiny::tagList(
     shinyjs::useShinyjs(),
+    # unsaved changes indicator, Enter in the shinyFiles "new folder" input
+    rxs2tria:::app_js_dependency(),
     shiny::tags$head(
       # for the tippy tooltip
       shiny::tags$script(src = "https://unpkg.com/@popperjs/core@2"),

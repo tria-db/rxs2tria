@@ -18,6 +18,21 @@ tab_summary <- '4: Summary'
 # chrome palette and theme: R/app_theme.R in the package (see DESIGN.md)
 prim_col <- rxs2tria:::app_palette$prim_col
 
+# SHARED HELPERS ---------------------------------------------------------------
+# R/app_helpers.R in the package
+safe_block <- rxs2tria:::safe_block
+other_has_data <- rxs2tria:::other_has_data
+track_app_session <- rxs2tria:::track_app_session
+observe_hot_edits <- rxs2tria:::observe_hot_edits
+other_window_modal <- rxs2tria:::other_window_modal
+close_modal <- rxs2tria:::close_modal
+quit_modal <- rxs2tria:::quit_modal
+file_row <- rxs2tria:::file_row
+folder_path_ui <- rxs2tria:::folder_path_ui
+
+# shared by all sessions (browser windows) of this app run
+app_state <- rxs2tria:::new_app_state()
+
 # params for dynamic ht heights
 # TODO: maybe better use something like this (but need to have additional space after for dropdown overflows):
 # hot_height <- min(nrow(df_rings) * 23L + 26L, 400L) + 5L
@@ -42,14 +57,6 @@ input_field_names <- c(
   trees = 'Trees',
   woodpieces = 'Woodpieces',
   slides = 'Slides')
-
-# GLOBAL OPTIONS ---------------------------------------------------------------
-# whether app should be run in example mode or not
-# can be set via launch_metadata_app(example_run = ...), or directly
-# via options(rxs2tria.shinymeta.example_run = ...) if running on server
-#example_run <- getOption("rxs2tria.shinymeta.example_run", TRUE)
-server_run <- getOption("rxs2tria.shinymeta.server_run", FALSE)
-
 
 # UTILS -------------------------------------------------------------------------
 and_collapse <- function(x, oxford_comma = FALSE) {
@@ -149,53 +156,32 @@ full_schema <- get_shiny_schema()
 
 
 # SHINY STUF -------------------------------------------------------------------
-#' Show modal dialog to select input source
-#' @param ns Namespace function for the module.
-show_input_modal <- function(ns){
-  shiny::showModal(
-    shiny::modalDialog(
-      title = "Select input source",
-      shiny::tagList(
-        shiny::radioButtons(
-          ns("load_type"), "Choose input option:",
-          choices = c(
-            "From local R environment" = "env",
-            "From file" = "file",
-            "Load example data" = "example")
-        ),
-        shiny::hr(),
-        shiny::uiOutput(ns("load_details_ui"))
+# create the modal for input source selection; with launch data (cf.
+# launch_metadata_app()), its option comes first
+input_source_modal <- function(ns, launch_input = NULL) {
+  shiny::modalDialog(
+    title = "Select input source",
+    shiny::tagList(
+      shiny::tags$p(shiny::icon("circle-info"), shiny::tags$em(
+        "Only one window of the app can hold data. To work in the browser instead
+         of the viewer, open a browser window of the app and load the data there."
+      )),
+      shiny::radioButtons(
+        ns("load_type"),
+        label = NULL,
+        choices = c(
+          if (!is.null(launch_input)) c("Load data passed from R session" = "launch"),
+          "Load data from file" = "file",
+          "Load example data" = "example")
       ),
-      footer = shiny::tagList(
-        shiny::modalButton("Cancel"),
-        shiny::actionButton(ns("confirm_input"), "Proceed", class = "btn-secondary")
-      )
+      shiny::hr(),
+      shiny::uiOutput(ns("load_details_ui"))
+    ),
+    footer = shiny::tagList(
+      shiny::modalButton("Cancel"),
+      shiny::actionButton(ns("confirm_input"), "Proceed", class = "btn-secondary")
     )
   )
-}
-
-# ERRORS and WARNINGS ------------------------------
-# wrapper for an error message
-show_error_modal <- function(title, message) {
-  if (shiny::isRunning()) {
-    shiny::showModal(modalDialog(
-      title = title,
-      cli::ansi_strip(message),
-      easyClose = TRUE,
-      footer = NULL
-    ))
-  } else {
-    message(sprintf("[ERROR] %s: %s", title, message))
-  }
-}
-
-# wrapper for a warning notification
-show_warning_notification <- function(message) {
-  if (shiny::isRunning()) {
-    shiny::showNotification(cli::ansi_strip(message), type = "warning")
-  } else {
-    message(sprintf("[WARNING] %s", message))
-  }
 }
 
 show_ht_import_modal <- function(ns, confirm_id){
@@ -241,37 +227,6 @@ complete_QWAmetadata_quiet <- function(x) {
   )
 }
 
-# Safely try to run a given expression without crashing the app
-# run the expr in the given block
-# and catch errors and warnings, showing them in a modal dialog or notification
-# in case of a warning, the rest of the block is still executed
-# in case of an error, the block is exited, returning NULL, and the error is shown in a modal dialog
-# if propagate_err = FALSE, the parent context will not receive an error and execution continues with the NULL return from the current block
-# modal dialog is shown only if the error is not already a modal_shown class, so only for the lowest level
-safe_block <- function(expr,
-                       err_title = "Error", err_message = "An error occurred:",
-                       propagate_err = TRUE,
-                       warn_message = "A warning occurred:") {
-  tryCatch(
-    withCallingHandlers(
-      expr,
-      warning = function(w) {
-        show_warning_notification(paste(warn_message, w$message))
-        rlang::cnd_muffle(w) # muffle warnings so they don't propagate up
-      }
-    ),
-    error = function(e) {
-      if (!inherits(e, "modal_shown")) {
-        show_error_modal(err_title, paste(err_message, e$message))
-        e <- structure(e, class = c("modal_shown", class(e)))
-      }
-      if (propagate_err) {
-        stop(e)  # re-throw error in parent context
-      }
-      return(NULL)
-    }
-  )
-}
 
 
 
@@ -309,7 +264,8 @@ search_input_row <- function(text_input, btn_id, btn_title) {
   shiny::div(
     class = "search-input-row",
     text_input,
-    shiny::actionButton(btn_id, NULL, icon = shiny::icon("arrow-right"),
-                        class = "btn-outline-secondary btn-sm mb-3", title = btn_title)
+    bslib::input_task_button(btn_id, NULL, icon = shiny::icon("arrow-right"),
+                             label_busy = NULL, type = "outline-secondary",
+                             class = "btn-sm mb-3", title = btn_title)
   )
 }

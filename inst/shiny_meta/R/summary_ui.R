@@ -1,3 +1,27 @@
+# save and quit buttons, separate from summary_ui() to be placed in any sidebar
+summary_save_ui <- function(id) {
+  ns <- shiny::NS(id)
+  shiny::tagList(
+    shiny::tags$div(
+      style = "display: flex; flex-direction: column;  gap: 4px;",
+      bslib::tooltip(
+        shiny::actionButton(ns("save_btn"), "Save", icon = shiny::icon("save"),
+                            class = "btn-secondary", width = "100%"),
+        "No changes",
+        id = ns("save_btn_tt")
+      ),
+      # file dialog (shinyFiles); default name set in summary_server(); no
+      # filetype, so the name is saved as typed, extension included
+      shinyFiles::shinySaveButton(ns("save_as_btn"), "Save as…", "Save metadata as",
+                                  buttonType = "link",
+                                  class = "small p-0", style = "align-self: flex-start;")
+    ),
+    shiny::hr(class = "hr-slim"),
+    shiny::actionButton(ns("close_btn"), "Quit app", icon = shiny::icon("xmark"),
+                        class = "btn-outline-secondary", width = "100%")
+  )
+}
+
 summary_ui <- function(id) {
   ns <- shiny::NS(id)
 
@@ -20,7 +44,7 @@ summary_ui <- function(id) {
       shiny::tags$ol(
         class = 'custom-indent', start = 2,
         shiny::tags$li("When there are no more issues or if you are certain that you want to ignore the remaining messages,
-                please click the 'Export data to file' button to download the final version of the metadata.")),
+                click 'Save' to write the metadata to file (", shiny::code("{ds_name}_QWAmetadata.json"), ").")),
       shiny::hr(),
       shiny::tags$ol(
         class = 'custom-indent', start = 3,
@@ -33,7 +57,9 @@ summary_ui <- function(id) {
 
       shiny::actionButton(ns('btn_prev'), 'Previous', icon = shiny::icon('angle-double-left'), class = "btn-outline-secondary"),
 
-      shiny::hr()
+      shiny::hr(),
+
+      summary_save_ui(id)
 
 
     ),
@@ -54,18 +80,8 @@ summary_ui <- function(id) {
           "List of all failed validation checks:",
           #shiny::uiOutput(ns('validation_check')),
           DT::DTOutput(ns('DT_valcheck'))
-        ),
-        shiny::hr(),
-
-        # shiny::verbatimTextOutput(ns("testing")), # debug
-        shiny::hr(),
-
-        shiny::div(
-          class = "text-center mt-3",
-          shiny::actionButton(ns('btn_save'), "Export data to file", icon = shiny::icon('download', lib = "glyphicon"),
-                              class = "btn-secondary")
         )
-
+        # shiny::verbatimTextOutput(ns("testing")), # debug
       )
 
     ) # end of main content
