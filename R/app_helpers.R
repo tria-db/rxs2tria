@@ -103,6 +103,18 @@ observe_hot_edits <- function(input, id, unsaved) {
 }
 
 # MODALS AND INPUTS ------------------------------------------------------------
+# create modal warning that loading discards unsaved edits
+input_warning_modal <- function(ns) {
+  shiny::modalDialog(
+    title = "Discard unsaved edits?",
+    "Loading new data discards your unsaved edits. Save them first to keep them.",
+    footer = shiny::tagList(
+      shiny::modalButton("Cancel"),
+      shiny::actionButton(ns("confirm_overwrite"), "Continue", class = "btn-secondary")
+    )
+  )
+}
+
 # create modal to confirm closing the app with unsaved changes
 close_modal <- function(ns) {
   shiny::modalDialog(
@@ -195,12 +207,12 @@ folder_path_ui <- function(path, empty = "No folder chosen") {
   )
 }
 
-# unsaved indicator and shinyFiles fix (inst/shiny_theme/js), in the app's
-# header
+# unsaved indicator, shinyFiles fix, table tooltips and fill down
+# (inst/shiny_theme/js), in the app's header
 app_js_dependency <- function() {
   htmltools::htmlDependency(
     "rxs2tria-apps", as.character(utils::packageVersion("rxs2tria")),
     src = "shiny_theme/js", package = "rxs2tria",
-    script = c("unsaved.js", "shinyfiles_fix.js")
+    script = c("unsaved.js", "shinyfiles_fix.js", "tooltip.js", "fill_down.js")
   )
 }

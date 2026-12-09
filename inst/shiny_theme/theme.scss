@@ -69,21 +69,6 @@ $ring-on-dark:   white;
     background-color: white;
   }
 }
-/* fileInput browse button as a berry outline button; the input itself is
-   hidden, so the ring follows its keyboard focus */
-.btn-file {
-  background-color: transparent !important;
-  border-color: $action !important;
-  color: $action !important;
-  &:hover {
-    background-color: $action !important;
-    color: white !important;
-  }
-  &:has(input:focus-visible) {
-    @include focus-ring($ring-action);
-  }
-}
-
 /* sidebar */
 .sidebar {
   background-color: $surface-mist !important;
@@ -144,7 +129,7 @@ $ring-on-dark:   white;
   :where(ul.nav.navbar-nav > li) > a,
   .nav-tabs > li > a,
   .nav-pills > li > a {
-    font-size: 0.85rem;
+    font-size: 0.8rem;
     border-radius: 0;
   }
   .nav-link:focus-visible {
@@ -447,7 +432,7 @@ body.bslib-page-navbar > span {
   box-shadow: none;
 }
 
-/* row above an input table: buttons left, file input right */
+/* row above an input table */
 .table-toolbar {
   display: flex;
   align-items: center;
@@ -455,8 +440,14 @@ body.bslib-page-navbar > span {
   > .btn {
     white-space: nowrap;
   }
+}
+/* save button with the "Save as…" link below it (sidebar) */
+.save-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
   > :last-child {
-    margin-left: auto;
+    align-self: flex-start;
   }
 }
 /* Previous / Next at the end of the sidebar; Next moves to its own line
@@ -479,12 +470,6 @@ body.bslib-page-navbar > span {
   > :first-child {
     flex-grow: 1;
   }
-}
-
-/* inputs shown but not yet available */
-.coming-soon {
-  pointer-events: none;
-  opacity: 0.5;
 }
 
 /* code style output */

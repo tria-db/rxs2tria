@@ -3,7 +3,7 @@ summary_save_ui <- function(id) {
   ns <- shiny::NS(id)
   shiny::tagList(
     shiny::tags$div(
-      style = "display: flex; flex-direction: column;  gap: 4px;",
+      class = "save-group",
       bslib::tooltip(
         shiny::actionButton(ns("save_btn"), "Save", icon = shiny::icon("save"),
                             class = "btn-secondary", width = "100%"),
@@ -14,7 +14,7 @@ summary_save_ui <- function(id) {
       # filetype, so the name is saved as typed, extension included
       shinyFiles::shinySaveButton(ns("save_as_btn"), "Save as…", "Save metadata as",
                                   buttonType = "link",
-                                  class = "small p-0", style = "align-self: flex-start;")
+                                  class = "small p-0")
     ),
     shiny::hr(class = "hr-slim"),
     shiny::actionButton(ns("close_btn"), "Quit app", icon = shiny::icon("xmark"),

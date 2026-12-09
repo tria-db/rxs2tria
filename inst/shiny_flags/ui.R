@@ -20,14 +20,12 @@ ui <- bslib::page_navbar(
   # page-level assets (in `header` so they aren't treated as nav items)
   header = shiny::tagList(
     shinyjs::useShinyjs(),
-    # unsaved changes indicator, Enter in the shinyFiles "new folder" input
+    # unsaved changes indicator, Enter in the shinyFiles "new folder" input,
+    # table tooltips and fill down
     rxs2tria:::app_js_dependency(),
 
     shiny::tags$head(
       # custom JS
-      # for the tippy tooltip
-      shiny::tags$script(src = "https://unpkg.com/@popperjs/core@2"),
-      shiny::tags$script(src = "https://unpkg.com/tippy.js@6"),
       # for the key bindings (left/right arrows, enter key)
       shiny::tags$script(src = "js/keybindings.js"),
       # for the resizable plot container

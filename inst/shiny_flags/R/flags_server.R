@@ -1163,7 +1163,8 @@ flags_server <- function(id, main_session, comments_out) {
       hot <- rhandsontable::rhandsontable(
         df_rings,
         stretchH = "all",
-        contextMenu = FALSE
+        contextMenu = FALSE,
+        afterInit = htmlwidgets::JS("function() { fillToLastRow(this); }")
       ) |> # style the mandatory columns
       rhandsontable::hot_col(
         "duplicate_ring",

@@ -48,7 +48,7 @@ flags_ui <- function(id) {
       ),
     #shinyjs::disabled( # TODO: implement the detrending
         shiny::checkboxInput(
-          ns("apply_detrend"), "Apply 32-years spline detrend",
+          ns("apply_detrend"), "Apply 32-year spline detrend",
           value = FALSE
         #)
       ),
@@ -77,7 +77,7 @@ flags_ui <- function(id) {
         ns("show_excl"),
         label_with_tt( # TODO: improve popover labels, add to all inputs
           "Include excluded rings",
-          "Click update plot to include/exclude newly edited rings (pink markers)"),
+          "Click update plot to include/exclude newly edited rings (blue open circles)"),
         value = FALSE
       ),
       # TODO: change to radio buttons to highlight better?
@@ -99,15 +99,14 @@ flags_ui <- function(id) {
 
       # button to save and/or download edited data ----
       shiny::tags$div(
-        style = "display: flex; flex-direction: column;  gap: 4px;",
+        class = "save-group",
         bslib::tooltip(
           shiny::actionButton(ns("save_btn"), "Save ring flags", icon = shiny::icon("save"),
                       class = "btn-secondary", width = "100%"),
           "No changes",
           id = ns("save_btn_tt")
         ),
-        shiny::actionLink(ns("save_as_btn"), "Save as…", class = "small",
-                          style = "align-self: flex-start;")
+        shiny::actionLink(ns("save_as_btn"), "Save as…", class = "small")
       ),
 
       shiny::hr(class = "hr-slim"),

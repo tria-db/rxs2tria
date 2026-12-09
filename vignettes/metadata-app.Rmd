@@ -104,7 +104,8 @@ Once loaded, the main panel shows:
   from the ROXAS/ROXAS AI settings and image files. Most columns are
   read-only; `only_ew` and `img_comment` can be edited
   directly in the table (which supports Excel-like copy/paste and
-  autofill).
+  autofill; double-click the fill handle to fill down to the end of
+  the table).
 
 *(screenshot: data structure tree and metadata table)*
 

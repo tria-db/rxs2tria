@@ -26,19 +26,6 @@ input_source_modal <- function(ns, launch_input = NULL){
   )
 }
 
-# create modal with confirm inputs overwrite warning
-input_warning_modal <- function(ns) {
-  shiny::modalDialog(
-    title = "Warning",
-    "This action overwrites any existing inputs provided in the app,
-     including any unsaved edits. Are you sure you want to proceed?",
-    footer = shiny::tagList(
-      shiny::modalButton("Cancel"),
-      shiny::actionButton(ns("confirm_overwrite"), "Proceed", class = "btn-secondary")
-    )
-  )
-}
-
 # create the call of launch_flags_app() / folder choice / example data
 # (dynamic part of load_details_ui)
 build_launch_info <- function(launch_call) {

@@ -56,9 +56,7 @@ site_ui <- function(id) {
         # the site info input table
         shiny::h5('Site information'),
         shiny::div(class = "table-toolbar",
-          shiny::span(shiny::tags$i("For valid site coordinates, markers are added to the map tool above.")),
-          shiny::div(class = "coming-soon", title = "Coming soon",
-            shiny::fileInput(ns('file_sites'), "Load site data from file", accept = c(".csv",".json")))),
+          shiny::span(shiny::tags$i("For valid site coordinates, markers are added to the map tool above."))),
         rhandsontable::rHandsontableOutput(ns("site_table")),
         shiny::hr(),
         shiny::p(shiny::tags$i("Are (some of the) sites part of a network? If so, please provide the network information below.")),
@@ -69,27 +67,18 @@ site_ui <- function(id) {
       bslib::accordion_panel(
         'Trees',
         shiny::h5('Tree information'),
-        shiny::div(class = "table-toolbar",
-          shiny::div(class = "coming-soon", title = "Coming soon",
-            shiny::fileInput(ns('file_trees'), "Load tree data from file", accept = ".csv"))),
         rhandsontable::rHandsontableOutput(ns("tree_table")),
       ),
 
       bslib::accordion_panel(
         'Woodpieces',
         shiny::h5('Woodpiece information'),
-        shiny::div(class = "table-toolbar",
-          shiny::div(class = "coming-soon", title = "Coming soon",
-            shiny::fileInput(ns('file_wps'), "Load woodpiece data from file", accept = ".csv"))),
         rhandsontable::rHandsontableOutput(ns("wp_table")),
       ),
 
       bslib::accordion_panel(
         'Slides',
         shiny::h5('Slide information'),
-        shiny::div(class = "table-toolbar",
-          shiny::div(class = "coming-soon", title = "Coming soon",
-            shiny::fileInput(ns('file_slides'), "Load slide data from file", accept = ".csv"))),
         rhandsontable::rHandsontableOutput(ns("slide_table")),
       )
 

@@ -25,6 +25,7 @@ other_has_data <- rxs2tria:::other_has_data
 track_app_session <- rxs2tria:::track_app_session
 observe_hot_edits <- rxs2tria:::observe_hot_edits
 other_window_modal <- rxs2tria:::other_window_modal
+input_warning_modal <- rxs2tria:::input_warning_modal
 close_modal <- rxs2tria:::close_modal
 quit_modal <- rxs2tria:::quit_modal
 file_row <- rxs2tria:::file_row
@@ -182,32 +183,6 @@ input_source_modal <- function(ns, launch_input = NULL) {
       shiny::actionButton(ns("confirm_input"), "Proceed", class = "btn-secondary")
     )
   )
-}
-
-show_ht_import_modal <- function(ns, confirm_id){
-  shiny::showModal(modalDialog(
-    title = "Confirm Import",
-    tagList(
-      span("Importing data will overwrite any changes already made in the current table.
-            Are you sure you wish to continue?"),
-      br(),
-      checkboxInput(
-        ns("col_names"),
-        label = "Does the input data have column names?",
-        value = TRUE
-      ),
-      numericInput(
-        ns("skip"),
-        label = "How many rows should be skipped (if any)?",
-        value = 0,
-        min = 0
-      ),
-    ),
-    footer = tagList(
-      actionButton(ns(confirm_id), "Import data", class = "btn-secondary"),
-      modalButton("Cancel")
-    )
-  ))
 }
 
 # Wrapper around rxs2tria::complete_QWAmetadata() that muffles the
