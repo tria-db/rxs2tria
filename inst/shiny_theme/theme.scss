@@ -441,6 +441,15 @@ body.bslib-page-navbar > span {
     white-space: nowrap;
   }
 }
+/* save button with the "Save as…" link below it (sidebar) */
+.save-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  > :last-child {
+    align-self: flex-start;
+  }
+}
 /* Previous / Next at the end of the sidebar; Next moves to its own line
    rather than breaking the labels */
 .step-nav {

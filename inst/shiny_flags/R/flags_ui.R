@@ -99,15 +99,14 @@ flags_ui <- function(id) {
 
       # button to save and/or download edited data ----
       shiny::tags$div(
-        style = "display: flex; flex-direction: column;  gap: 4px;",
+        class = "save-group",
         bslib::tooltip(
           shiny::actionButton(ns("save_btn"), "Save ring flags", icon = shiny::icon("save"),
                       class = "btn-secondary", width = "100%"),
           "No changes",
           id = ns("save_btn_tt")
         ),
-        shiny::actionLink(ns("save_as_btn"), "Save as…", class = "small",
-                          style = "align-self: flex-start;")
+        shiny::actionLink(ns("save_as_btn"), "Save as…", class = "small")
       ),
 
       shiny::hr(class = "hr-slim"),

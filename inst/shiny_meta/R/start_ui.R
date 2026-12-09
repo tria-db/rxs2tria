@@ -95,7 +95,8 @@ start_ui <- function(id) {
         shiny::tags$p(
           shiny::icon("info", class = "me-1"),
           "The tables in this app support Excel-like keyboard shortcuts (e.g. copy/paste with Ctrl+C / Ctrl+V).",
-          "Or click and drag the blue square in the bottom right corner of a cell to use autofill."),
+          "Or click and drag the blue square in the bottom right corner of a cell to use autofill,",
+          "or double-click it to fill down to the end of the table."),
         shiny::conditionalPanel(
           condition = "output.roxas_data_available",
           shiny::hr(),
