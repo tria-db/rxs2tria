@@ -1,4 +1,4 @@
-# rxs2tria (development version)
+# rxs2tria 0.1.5
 
 * `write_QWAdata()` writes only the components given by `file_cells` / `file_rings`, or with `dir` the components present in `x`. `read_QWAdata(dir =)` reads only files named `[{dataset_name}_]QWAcells/QWArings.csv(.gz)`; the `write_*()` functions inform when a file name does not follow this pattern.
 * More checks in the `check_*()` functions: duplicate and invalid ORCIDs, licence "other" details, additional components, negative values in `QWAdata`, inconsistent duplicate-ring flags.
