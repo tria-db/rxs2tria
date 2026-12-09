@@ -25,6 +25,7 @@ other_has_data <- rxs2tria:::other_has_data
 track_app_session <- rxs2tria:::track_app_session
 observe_hot_edits <- rxs2tria:::observe_hot_edits
 other_window_modal <- rxs2tria:::other_window_modal
+input_warning_modal <- rxs2tria:::input_warning_modal
 close_modal <- rxs2tria:::close_modal
 quit_modal <- rxs2tria:::quit_modal
 file_row <- rxs2tria:::file_row

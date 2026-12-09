@@ -48,7 +48,7 @@ flags_ui <- function(id) {
       ),
     #shinyjs::disabled( # TODO: implement the detrending
         shiny::checkboxInput(
-          ns("apply_detrend"), "Apply 32-years spline detrend",
+          ns("apply_detrend"), "Apply 32-year spline detrend",
           value = FALSE
         #)
       ),
@@ -77,7 +77,7 @@ flags_ui <- function(id) {
         ns("show_excl"),
         label_with_tt( # TODO: improve popover labels, add to all inputs
           "Include excluded rings",
-          "Click update plot to include/exclude newly edited rings (pink markers)"),
+          "Click update plot to include/exclude newly edited rings (blue open circles)"),
         value = FALSE
       ),
       # TODO: change to radio buttons to highlight better?

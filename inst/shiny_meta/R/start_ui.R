@@ -1,7 +1,8 @@
 # load button, separate from start_ui() to be placed in any sidebar
 start_load_ui <- function(id) {
   ns <- shiny::NS(id)
-  shiny::actionButton(ns("btn_input"), "Load input data", icon = shiny::icon('file-arrow-up'), class = "btn-secondary")
+  shiny::actionButton(ns("open_input_modal"), "Load input data",
+    icon = shiny::icon('file-arrow-up'), class = "btn-secondary")
 }
 
 start_ui <- function(id) {

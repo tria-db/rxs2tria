@@ -44,7 +44,6 @@ start_server <- function(id, main_session, unsaved) {
     }
 
     # input modal on start (and page reload), unless another window holds data
-    # (only one window of the app may hold data, cf. app_state)
     shiny::observeEvent(TRUE, once = TRUE, {
       if (other_has_data(app_state, main_session)) {
         shiny::showModal(other_window_modal("load"))
@@ -53,37 +52,28 @@ start_server <- function(id, main_session, unsaved) {
       }
     })
 
-    shiny::observeEvent(input$btn_input, {
+    # open input modal when button open_input_modal is clicked
+    shiny::observe({
       if (other_has_data(app_state, main_session)) {
         shiny::showModal(other_window_modal("load"))
       # warn before discarding unsaved edits
       } else if (unsaved()) {
-        shiny::showModal(
-          shiny::modalDialog(
-            title = "Warning",
-            "This action overwrites any existing inputs provided in the app,
-            including any unsaved edits in the other tabs.
-            Are you sure you want to proceed?",
-            footer = shiny::tagList(
-              shiny::modalButton("Cancel"),
-              shiny::actionButton(ns("confirm_overwrite"), "Proceed", class = "btn-secondary")
-            )
-          )
-        )
+        shiny::showModal(input_warning_modal(ns))
       } else {
         show_input_modal()
       }
-    })
+    }) |> shiny::bindEvent(input$open_input_modal)
 
-    # if overwrite confirmed, also show input source modal
-    shiny::observeEvent(input$confirm_overwrite, {
+    # show input source modal after overwrite confirmed
+    shiny::observe({
       shiny::removeModal()
       show_input_modal()
-    })
+    }) |> shiny::bindEvent(input$confirm_overwrite) # cf. input_warning_modal
 
     # ui to provide input data based on selected option
     output$load_details_ui <- shiny::renderUI({
       shiny::req(input$load_type)
+      
       switch(input$load_type,
         "launch" = shiny::tagList(
           shiny::tags$p("Data will be loaded according to your launch call:"),

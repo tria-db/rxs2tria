@@ -152,10 +152,8 @@ renderer_cb_val <- function(warn_col_ids = NULL, bgcolor = default_bg_color,
       var selRow = (instance._highlightedRow !== undefined) ? instance._highlightedRow : -1;
       var warnCols = __warn_js__;
 
-      // remove old tippy if necessary
-      if(td.hasOwnProperty('_tippy')) {
-        td._tippy.destroy();
-      }
+      // remove old tooltip
+      setTooltip(td, null);
 
       // set background color for selected row vs rest of rows
       if (row == selRow) {
@@ -164,14 +162,14 @@ renderer_cb_val <- function(warn_col_ids = NULL, bgcolor = default_bg_color,
         td.style.background = '__bgcolor_js__';
       }
 
-      // invalid warning (color plus tippy)
+      // invalid warning (color plus tooltip)
       // if other cells in (same row, warn_col_ids) have at least one true value
       if (warnCols.length > 0) {
         var rowData = instance.getDataAtRow(row);
         var has_issues = warnCols.map((item) => rowData[item]).includes(true);
         if (!value && has_issues) {
           td.style.background = '__warncolor__';
-          tippy(td, { content: '__warn_msg__' });
+          setTooltip(td, '__warn_msg__');
         }
       }
 
