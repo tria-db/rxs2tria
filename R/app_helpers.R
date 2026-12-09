@@ -207,12 +207,12 @@ folder_path_ui <- function(path, empty = "No folder chosen") {
   )
 }
 
-# unsaved indicator, shinyFiles fix and table tooltips (inst/shiny_theme/js),
-# in the app's header
+# unsaved indicator, shinyFiles fix, table tooltips and fill down
+# (inst/shiny_theme/js), in the app's header
 app_js_dependency <- function() {
   htmltools::htmlDependency(
     "rxs2tria-apps", as.character(utils::packageVersion("rxs2tria")),
     src = "shiny_theme/js", package = "rxs2tria",
-    script = c("unsaved.js", "shinyfiles_fix.js", "tooltip.js")
+    script = c("unsaved.js", "shinyfiles_fix.js", "tooltip.js", "fill_down.js")
   )
 }

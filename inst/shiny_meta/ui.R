@@ -21,7 +21,7 @@ ui <- bslib::page_navbar(
   header = shiny::tagList(
     shinyjs::useShinyjs(),
     # unsaved changes indicator, Enter in the shinyFiles "new folder" input,
-    # table tooltips
+    # table tooltips and fill down
     rxs2tria:::app_js_dependency()
   ),
 

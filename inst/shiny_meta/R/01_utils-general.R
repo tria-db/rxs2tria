@@ -185,32 +185,6 @@ input_source_modal <- function(ns, launch_input = NULL) {
   )
 }
 
-show_ht_import_modal <- function(ns, confirm_id){
-  shiny::showModal(modalDialog(
-    title = "Confirm Import",
-    tagList(
-      span("Importing data will overwrite any changes already made in the current table.
-            Are you sure you wish to continue?"),
-      br(),
-      checkboxInput(
-        ns("col_names"),
-        label = "Does the input data have column names?",
-        value = TRUE
-      ),
-      numericInput(
-        ns("skip"),
-        label = "How many rows should be skipped (if any)?",
-        value = 0,
-        min = 0
-      ),
-    ),
-    footer = tagList(
-      actionButton(ns(confirm_id), "Import data", class = "btn-secondary"),
-      modalButton("Cancel")
-    )
-  ))
-}
-
 # Wrapper around rxs2tria::complete_QWAmetadata() that muffles the
 # "empty data frame created from schema" warning: expected/intentional noise
 # whenever a component (dataset, authors, sites, ...) was not supplied and

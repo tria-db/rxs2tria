@@ -192,9 +192,7 @@ dataset_ui <- function(id) {
           shiny::actionButton(ns("btn_add_author"), "Add author",
                        class = "btn-outline-secondary", icon = shiny::icon('plus', lib = "glyphicon")),
           shiny::actionButton(ns("btn_del_author"), "Delete author",
-                       class = "btn-outline-secondary", icon = shiny::icon('trash', lib = "glyphicon")),
-          shiny::div(class = "coming-soon", title = "Coming soon",
-            shiny::fileInput(ns('file_authors'), "Load author data from file", accept = ".csv"))
+                       class = "btn-outline-secondary", icon = shiny::icon('trash', lib = "glyphicon"))
         ),
 
         shiny::br(),
@@ -211,9 +209,7 @@ dataset_ui <- function(id) {
           shiny::actionButton(ns("btn_add_fund"), "Add source",
                        class = "btn-outline-secondary", icon = shiny::icon('plus', lib = "glyphicon")),
           shiny::actionButton(ns("btn_del_fund"), "Delete source",
-                       class = "btn-outline-secondary", icon = shiny::icon('trash', lib = "glyphicon")),
-          shiny::div(class = "coming-soon", title = "Coming soon",
-            shiny::fileInput(ns('file_funding'), "Load funding data from file", accept = ".csv"))
+                       class = "btn-outline-secondary", icon = shiny::icon('trash', lib = "glyphicon"))
         ),
 
         rhandsontable::rHandsontableOutput(ns("funding_table")),
@@ -264,9 +260,7 @@ dataset_ui <- function(id) {
           shiny::actionButton(ns("btn_add_res"), "Add work",
                        class = "btn-outline-secondary", icon = shiny::icon('plus', lib = "glyphicon")),
           shiny::actionButton(ns("btn_del_res"), "Delete work",
-                       class = "btn-outline-secondary", icon = shiny::icon('trash', lib = "glyphicon")),
-          shiny::div(class = "coming-soon", title = "Coming soon",
-            shiny::fileInput(ns('file_relres'), "Load related works data from file", accept = ".csv"))
+                       class = "btn-outline-secondary", icon = shiny::icon('trash', lib = "glyphicon"))
         ),
 
         rhandsontable::rHandsontableOutput(ns("relres_table"))

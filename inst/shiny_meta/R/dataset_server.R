@@ -6,10 +6,6 @@ dataset_server <- function(id, main_session, dataset_tbls_in, unsaved) {
   shiny::moduleServer(id, function(input, output, session) {
     ns <- session$ns
 
-    shinyjs::disable(id = "file_authors")
-    shinyjs::disable(id = "file_funding")
-    shinyjs::disable(id = "file_relres")
-
     # pre-compute table props and renderers once at module init
     aut_tbl_props_full    <- rxs2tria:::get_tbl_props(full_schema$properties$authors)
     fund_tbl_props_full   <- rxs2tria:::get_tbl_props(full_schema$properties$funding)
@@ -377,7 +373,7 @@ dataset_server <- function(id, main_session, dataset_tbls_in, unsaved) {
 
 
     # AUTHOR RHANDSONTABLE -----------------------------------------------------
-    # initialize reactiveVal (responding to add/delete row, ror/orcid transfer, file upload)
+    # initialize reactiveVal (responding to add/delete row, ror/orcid transfer)
     author_data_in <- shiny::reactiveVal()
 
     # render editable table
@@ -431,19 +427,9 @@ dataset_server <- function(id, main_session, dataset_tbls_in, unsaved) {
       author_data_in(current_df)
     })
 
-    # TODO: import data from file
-    shiny::observeEvent(input$file_authors, {
-      #show_ht_import_modal(ns, 'import_aut_data')
-    })
-
-    # observe confirm import data button
-    shiny::observeEvent(input$import_aut_data, {
-      shiny::removeModal()
-    })
-
 
     # FUNDING RHANDSONTABLE ----------------------------------------------------
-    # initialize reactiveVal (responding to add/delete row, ror transfer, file upload)
+    # initialize reactiveVal (responding to add/delete row, ror transfer)
     funding_data_in <- shiny::reactiveVal()
 
     # Render editable table
@@ -488,16 +474,6 @@ dataset_server <- function(id, main_session, dataset_tbls_in, unsaved) {
       funding_data_in(current_df)
     })
 
-
-    # import data from file: show modal for confirmation
-    shiny::observeEvent(input$file_funding,{
-      #show_ht_import_modal(ns, 'import_fund_data')
-    })
-
-    # observe confirm import data button
-    shiny::observeEvent(input$import_fund_data, {
-      shiny::removeModal()
-    })
 
 
     # DOI SEARCH ---------------------------------------------------------------
@@ -621,16 +597,6 @@ dataset_server <- function(id, main_session, dataset_tbls_in, unsaved) {
     })
 
 
-    # import data from file: show modal for confirmation
-    shiny::observeEvent(input$file_relres,{
-      #show_ht_import_modal(ns, 'import_res_data')
-    })
-
-    # observe confirm import data button
-    shiny::observeEvent(input$import_res_data, {
-      shiny::removeModal()
-    })
-
 
     # VALIDATION CHECKS --------------------------------------------------------
     validation_checks <- shiny::reactive({
@@ -678,8 +644,6 @@ dataset_server <- function(id, main_session, dataset_tbls_in, unsaved) {
 
     # TODO:
     # additional validations
-    # read data from file: append or warn if there is already data?
-    # from / to csv or xslx? sheets?
     # more details on validation errors (nr characters, pattern, etc.)
     # orcid transfer: what if names don't match?
 

@@ -446,7 +446,8 @@ render_meta_hot <- function(data, tbl_props, renderers = NULL, fixed_cols = 0,
         var minw = %s;
         return Math.min(Math.max(width || 0, minw[col]), 300);
       }", jsonlite::toJSON(unname(min_widths)))),
-    afterGetColHeader = tooltip_renderer(tooltips))
+    afterGetColHeader = tooltip_renderer(tooltips),
+    afterInit = htmlwidgets::JS("function() { fillToLastRow(this); }"))
   if (fixed_cols > 0) {
     ht <- ht |> rhandsontable::hot_cols(fixedColumnsLeft = fixed_cols)
   }

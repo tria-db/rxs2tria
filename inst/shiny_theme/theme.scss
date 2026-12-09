@@ -69,21 +69,6 @@ $ring-on-dark:   white;
     background-color: white;
   }
 }
-/* fileInput browse button as a berry outline button; the input itself is
-   hidden, so the ring follows its keyboard focus */
-.btn-file {
-  background-color: transparent !important;
-  border-color: $action !important;
-  color: $action !important;
-  &:hover {
-    background-color: $action !important;
-    color: white !important;
-  }
-  &:has(input:focus-visible) {
-    @include focus-ring($ring-action);
-  }
-}
-
 /* sidebar */
 .sidebar {
   background-color: $surface-mist !important;
@@ -447,16 +432,13 @@ body.bslib-page-navbar > span {
   box-shadow: none;
 }
 
-/* row above an input table: buttons left, file input right */
+/* row above an input table */
 .table-toolbar {
   display: flex;
   align-items: center;
   gap: 10px;
   > .btn {
     white-space: nowrap;
-  }
-  > :last-child {
-    margin-left: auto;
   }
 }
 /* Previous / Next at the end of the sidebar; Next moves to its own line
@@ -479,12 +461,6 @@ body.bslib-page-navbar > span {
   > :first-child {
     flex-grow: 1;
   }
-}
-
-/* inputs shown but not yet available */
-.coming-soon {
-  pointer-events: none;
-  opacity: 0.5;
 }
 
 /* code style output */
