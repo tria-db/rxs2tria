@@ -1,9 +1,10 @@
 # settings reader replaced by a minimal one, as there are no raw ROXAS fixtures;
-# files in `unreadable` warn and return the reader's fallback
+# files in `unreadable` or non-existing warn and return the reader's fallback
 local_settings_mock <- function(unreadable = character(0), env = parent.frame()) {
   testthat::local_mocked_bindings(
     read_roxas_settings = function(file_settings, roxas_version) {
-      if (is.na(file_settings) || file_settings %in% unreadable) {
+      if (is.na(file_settings) || file_settings %in% unreadable ||
+          !fs::file_exists(file_settings)) {
         if (!is.na(file_settings)) cli::cli_warn("Could not read file {file_settings}")
         return(tibble::tibble(fname_settings = NA_character_, software = roxas_version))
       }
@@ -74,6 +75,7 @@ test_that("classic ROXAS: non-existing image files are handled like missing ones
   local_settings_mock()
   testthat::local_mocked_bindings(
     collect_image_info = function(files_images, ...) {
+      files_images <- files_images[fs::file_exists(files_images)]
       tibble::tibble(fname_image = files_images, img_filetype = "JPEG")
     })
 
@@ -108,15 +110,16 @@ test_that("classic ROXAS: images without a settings file keep empty settings", {
   expect_equal(res$img_filetype, c("JPEG", "JPEG"))
 })
 
-test_that("non-existing settings files are handled like missing ones", {
+test_that("non-existing settings files are handled like unreadable ones", {
   local_settings_mock()
   files_settings <- c(rxs_settings(1), "does/not/exist_ROXAS_Settings.txt")
 
-  expect_warning(
+  warns <- capture_warnings_msgs(
     res <- suppressMessages(collect_settings_data(
-      files_settings = files_settings, files_images = c(NA, NA))),
-    "settings file not found")
+      files_settings = files_settings, files_images = c(NA, NA))))
 
+  expect_match(warns, "Could not read file", all = FALSE)
+  expect_no_match(warns, "settings file not found")
   expect_equal(res$fname_settings, files_settings)
   expect_equal(res$spatial_resolution, c(2, NA))
 })
@@ -144,7 +147,7 @@ test_that("missing files are grouped in one warning, listed by label", {
   local_settings_mock()
   testthat::local_mocked_bindings(
     collect_image_info = function(files_images, ...) {
-      tibble::tibble(fname_image = files_images)
+      tibble::tibble(fname_image = files_images[fs::file_exists(files_images)])
     })
   df <- tibble::tibble(
     image_label = paste0("IMG", 1:4),
@@ -240,4 +243,15 @@ test_that("collect_image_info: unreadable files warn and keep input paths and or
   expect_equal(res$img_filetype, c("TXT", NA))
   expect_true(all(is.na(res$img_width))) # absent tag, typed column
   expect_type(res$img_width, "double")
+})
+
+test_that("collect_image_info: non-existing files are dropped", {
+  skip_if(Sys.which("perl") == "", "exiftool requires perl")
+  text <- tempfile(fileext = ".jpg")
+  writeLines("not an image", text)
+
+  res <- suppressMessages(collect_image_info(c("does/not/exist.jpg", text)))
+
+  expect_equal(res$fname_image, text)
+  expect_equal(res$img_filetype, "TXT")
 })

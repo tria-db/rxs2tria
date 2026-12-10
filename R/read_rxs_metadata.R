@@ -70,15 +70,12 @@ collect_settings_data <- function(df = NULL,
     detect_roxas_version(files_settings[!is.na(files_settings)])
   rv <- rv_msg(roxas_version)
 
-  # collect settings from files (except missing or non-existing)
-  settings_exist <- !is.na(files_settings)
-  settings_exist[settings_exist] <- fs::is_file(files_settings[settings_exist])
-  df_settings_all <- tibble::tibble(
-    fname_image = files_images,
-    settings = purrr::map(dplyr::if_else(settings_exist, files_settings, NA),
-      \(x) read_roxas_settings(x, roxas_version = roxas_version),
-      .progress = list(name = glue::glue("Reading {rv} settings files..."), clear = TRUE))
-  ) |>
+  # collect settings from files (non-existing or unreadable files warn in
+  # read_roxas_settings(), no upfront existence check as slow on network volumes)
+  settings <- lapply(
+    cli::cli_progress_along(files_settings, glue::glue("Reading {rv} settings files...")),
+    \(i) read_roxas_settings(files_settings[i], roxas_version = roxas_version))
+  df_settings_all <- tibble::tibble(fname_image = files_images, settings = settings) |>
     tidyr::unnest("settings")
   has_settings <- !is.na(df_settings_all$fname_settings) # NA = missing or unreadable
   if (!any(has_settings)) {
@@ -88,10 +85,20 @@ collect_settings_data <- function(df = NULL,
   df_settings_all$fname_settings <- files_settings
 
   # collect image exif data where needed (except missing or non-existing)
-  has_img <- !is.na(files_images)
-  has_img[has_img] <- fs::is_file(files_images[has_img])
-  need_exif <- has_img & (roxas_version == "roxas" | !has_settings)
+  if (roxas_version == "roxas_ai") {
+    # for roxas ai, get the image size separately (rounded in metadata), which
+    # also tells existing images; follow symlinks, as exiftool does for classic ROXAS
+    img_info <- fs::file_info(files_images, follow = TRUE)
+    has_img <- img_info$type %in% "file"
+    need_exif <- has_img & !has_settings
+  } else {
+    need_exif <- !is.na(files_images)
+  }
   df_exif <- collect_image_info(unique(df_settings_all$fname_image[need_exif]))
+  if (roxas_version == "roxas") {
+    # non-existing image files are dropped by collect_image_info()
+    has_img <- files_images %in% df_exif$fname_image
+  }
   df_settings_all <- df_settings_all |>
     dplyr::bind_rows(df_exif[0, ]) |> # add missing cols
     dplyr::rows_patch(df_exif, by = "fname_image", unmatched = "error")
@@ -102,25 +109,19 @@ collect_settings_data <- function(df = NULL,
       meas_geometry = dplyr::if_else(.data$meas_geometry == 1, "linear", "circular")
     )
   } else {
-    # for roxas ai, get an image size separately (rounded in metadata)
-    # follow symlinks, as exiftool does for classic ROXAS
-    df_settings_all <- df_settings_all |> dplyr::mutate(
-      img_size = as.numeric(fs::file_info(.data[['fname_image']], follow = TRUE)$size)
-    )
+    df_settings_all$img_size <- as.numeric(img_info$size)
   }
   
   # coerce raw character columns to their target types
   df_settings_all <- cast_settings_types(df_settings_all, roxas_version)
 
-  # grouped warnings for missing file names and non-existent files
-  # (parse errors are raised by read_roxas_settings()/collect_image_info())
-  # images are listed by their label, else settings file, else image file
+  # grouped warnings for missing file names and non-existent image files
+  # (read errors are raised by read_roxas_settings()/collect_image_info())
   img_issue <- dplyr::case_when(
     is.na(files_images) ~ "image file name missing",
     !has_img            ~ "image file not found")
-  settings_issue <- dplyr::case_when(
-    is.na(files_settings) ~ "settings file name missing",
-    !settings_exist       ~ "settings file not found")
+  settings_issue <- dplyr::if_else(
+    is.na(files_settings), "settings file name missing", NA)
   issue <- purrr::map2_chr(img_issue, settings_issue,
                            \(a, b) paste(stats::na.omit(c(a, b)), collapse = ", "))
   has_issue <- nzchar(issue)
@@ -391,10 +392,11 @@ read_roxas_settings <- function(file_settings, roxas_version) {
 #' in the settings files.
 #'
 #' @param files_images Vector of image filenames, no missing.
-#' @param batch_size Nr of images to read exif data from at a time. 
-#'   Note that [exifr::read_exif()] is vectorized, so the only purpose for the 
+#' @param batch_size Nr of images to read exif data from at a time.
+#'   Note that [exifr::read_exif()] is vectorized, so the only purpose for the
 #'   batching is to generate a progress bar. Increase for more speed.
-#' @returns A dataframe containing the extracted data.
+#' @returns A dataframe containing the extracted data, without rows for
+#'   non-existing files.
 #' @noRd
 collect_image_info <- function(files_images, batch_size = 50) {
   # split into batches for progress bar
@@ -411,22 +413,30 @@ collect_image_info <- function(files_images, batch_size = 50) {
     !!!stats::setNames(rep(list(character(0)), length(chr_tags)), chr_tags),
     !!!stats::setNames(rep(list(numeric(0)), length(num_tags)), num_tags)
   )
+  read_batch <- function(files) {
+    res <- exifr::read_exif(files, tags = c(chr_tags, num_tags)) |>
+      dplyr::mutate(dplyr::across(dplyr::any_of(chr_tags), as.character),
+                    dplyr::across(dplyr::any_of(num_tags), as.numeric))
+    # exiftool returns one entry per file in input order (also for files it
+    # cannot read): keep the input paths rather than SourceFile, which may
+    # be normalised
+    if (nrow(res) != length(files)) {
+      cli::cli_abort("exiftool returned {nrow(res)} entries for {length(files)} image files.")
+    }
+    res$fname_image <- files
+    res
+  }
   results <- lapply(
     cli::cli_progress_along(seq_along(batches),
                             "Reading image metadata..."),
     function(i) {
-      # read exif data for each batch
-      res <- exifr::read_exif(batches[[i]], tags = c(chr_tags, num_tags)) |>
-        dplyr::mutate(dplyr::across(dplyr::any_of(chr_tags), as.character),
-                      dplyr::across(dplyr::any_of(num_tags), as.numeric))
-      # exiftool returns one entry per file in input order (also for files it
-      # cannot read): keep the input paths rather than SourceFile, which may
-      # be normalised
-      if (nrow(res) != length(batches[[i]])) {
-        cli::cli_abort("exiftool returned {nrow(res)} entries for {length(batches[[i]])} image files.")
-      }
-      res$fname_image <- batches[[i]]
-      res
+      # exifr aborts on non-existing files: only then check which files of the
+      # batch exist (slow on network volumes) and read those
+      tryCatch(read_batch(batches[[i]]), error = function(e) {
+        exists <- fs::is_file(batches[[i]])
+        if (all(exists)) stop(e)
+        read_batch(batches[[i]][exists])
+      })
   })
 
   df_image_meta <- dplyr::bind_rows(template, results) 
