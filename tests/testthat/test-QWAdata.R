@@ -26,25 +26,27 @@ test_that("deprecated exclude_mode warns and still applies", {
     expect_warning(check_QWAdata(x, exclude_mode = "either"), "deprecated"))
 })
 
-test_that("complete_flags warns on missing spatial_resolution", {
+test_that("complete_flags informs on missing spatial_resolution", {
   rings <- dplyr::select(rings_flags, "woodpiece_label":"mrw")
   cells <- data.frame(image_label = "WP1_SL1_IMG1", year = 2001L,
                       xpix = 1:3, ypix = 1:3, raddistr = 1:3)
   meta <- data.frame(image_label = c("WP1_SL1_IMG1", "OTHER_IMG"), spatial_resolution = NA_real_)
   x <- new_QWAdata(cells = cells, rings = rings)
 
-  expect_warning(x <- suppressMessages(complete_flags(x, meta)), "innermost rings")
+  expect_no_warning(msgs <- capture_messages(x <- complete_flags(x, meta)))
+  expect_match(msgs, "spatial_resolution.*missing for 1 image", all = FALSE)
   expect_true(x$rings$incomplete_ring[1])
 })
 
-test_that("complete_flags warns on images not in meta", {
+test_that("complete_flags informs on images not in meta", {
   rings <- dplyr::select(rings_flags, "woodpiece_label":"mrw")
   cells <- data.frame(image_label = "WP1_SL1_IMG1", year = 2001L,
                       xpix = 1:3, ypix = 1:3, raddistr = 1:3)
   meta <- data.frame(image_label = "OTHER_IMG", spatial_resolution = 1)
   x <- new_QWAdata(cells = cells, rings = rings)
 
-  expect_warning(x <- suppressMessages(complete_flags(x, meta)), "not in .meta")
+  expect_no_warning(msgs <- capture_messages(x <- complete_flags(x, meta)))
+  expect_match(msgs, "1 image not found in .meta", all = FALSE)
   expect_true(x$rings$incomplete_ring[1])
 })
 
@@ -115,6 +117,25 @@ test_that("QWAdata warns on duplicate cell keys and cells vs rings issues", {
   expect_match(qwa_warnings(cells_raw, img2), "no images in common", all = FALSE)
 })
 
+test_that("read_QWAdata(dir) picks files by type and exact dataset_name prefix", {
+  dir <- tempfile()
+  dir.create(dir)
+  x_in <- suppressWarnings(suppressMessages(QWAdata(cells_raw, rings_raw)))
+  for (ds in c("ds", "ds.v2")) {
+    suppressMessages(write_QWAdata(x_in, dir, dataset_name = ds, compress = FALSE))
+  }
+  expect_true(file.exists(file.path(dir, "ds.v2_QWArings.csv")))
+  expect_error(write_QWAdata(x_in, dir, dataset_name = "ds/v3"), "dataset_name")
+  # ROXAS AI output, not a QWAcells file
+  vroom::vroom_write(cells_raw, file.path(dir, "img.cells_table.csv"), delim = ",")
+
+  expect_error(suppressMessages(read_QWAdata(dir)), "ds.v2")
+  expect_error(read_QWAdata(dir, dataset_name = "dx"), "Available")
+  x <- suppressWarnings(suppressMessages(read_QWAdata(dir, dataset_name = "ds")))
+  expect_equal(x$cells, x_in$cells)
+  expect_equal(x$rings, x_in$rings)
+})
+
 # check_QWAdata ----
 cells_ok <- dplyr::mutate(cells_raw, year = c(2000L, 2000L, 2001L))
 rings_ok <- data.frame(woodpiece_label = "WP1", slide_label = "WP1_SL1",
@@ -134,6 +155,25 @@ test_that("complete_rings labels images without rings rows from meta, check_QWAd
   x <- new_QWAdata(cells, r)
   expect_match(capture_warnings(suppressMessages(check_QWAdata(x))),
                "1 image without ring measurements", all = FALSE)
+})
+
+test_that("images without cells get cno NA in complete_rings, but no NA flags", {
+  cells <- data.frame(image_label = "WP1_SL1_IMG1", year = 2001L,
+                      xpix = 1:10, ypix = 1:10, raddistr = 1:10)
+  rings <- data.frame(woodpiece_label = "WP1", slide_label = "WP1_SL1",
+                      image_label = rep(c("WP1_SL1_IMG1", "WP1_SL1_IMG2"), each = 2),
+                      year = c(2001L, 2002L), mrw = c(500, NA))
+  meta <- data.frame(image_label = c("WP1_SL1_IMG1", "WP1_SL1_IMG2"), woodpiece_label = "WP1",
+                     slide_label = "WP1_SL1", spatial_resolution = 1)
+  r <- suppressMessages(complete_rings(new_QWAdata(cells, rings), meta))
+  expect_equal(r$cno, c(10L, 0L, NA, NA))
+
+  r <- suppressMessages(complete_flags(new_QWAdata(cells, r), meta))$rings
+  flag_cols <- c("incomplete_ring", "missing_ring", "duplicate_ring", "exclude_dupl", "exclude_issues")
+  expect_false(anyNA(r[flag_cols]))
+  expect_equal(r$missing_ring, c(FALSE, TRUE, FALSE, FALSE))
+  # duplicate 2001: the image with cells is selected
+  expect_equal(r$exclude_dupl[r$year == 2001], c(FALSE, TRUE))
 })
 
 test_that("check_QWAdata returns TRUE without issues", {
@@ -170,11 +210,30 @@ test_that("NA issue flags do not make exclude_dupl NA", {
   expect_equal(sum(!res$exclude_dupl), 1)
 })
 
+test_that("check_duplicate_flags warns on inconsistent duplicate flags", {
+  rings <- flag_duplicate_rings(dplyr::mutate(rings_flags, year = 2001,
+                                              image_label = paste0("WP1_SL1_IMG", 1:3)))
+  expect_true(check_duplicate_flags(rings))
+  expect_true(check_duplicate_flags(rings_flags)) # no duplicates
+
+  none_sel <- dplyr::mutate(rings, exclude_dupl = TRUE)
+  expect_warning(expect_false(check_duplicate_flags(none_sel)), "WP1 2001")
+  not_flagged <- dplyr::mutate(rings, duplicate_ring = FALSE)
+  expect_error(check_duplicate_flags(not_flagged, strict = TRUE), "inconsistent")
+})
+
 test_that("check_QWAdata informs on extra and missing optional columns", {
   x <- new_QWAdata(cells = cells_ok, rings = dplyr::mutate(rings_ok, my_col = "x"))
   msgs <- capture_messages(check_QWAdata(x))
   expect_match(msgs, "extra columns", all = FALSE)
   expect_match(msgs, "missing optional columns", all = FALSE)
+  expect_no_match(paste(msgs, collapse = "\n"), "\\bcdratio\\b") # derived columns not listed
+})
+
+test_that("check_QWAdata warns on negative ring vessel indices", {
+  x <- new_QWAdata(cells = NULL, rings = dplyr::mutate(rings_ok, rvgi = c(1.5, -99)))
+  expect_match(capture_warnings(suppressMessages(check_QWAdata(x))),
+               "must be >= 0.*rvgi", all = FALSE)
 })
 
 # dating checks ----

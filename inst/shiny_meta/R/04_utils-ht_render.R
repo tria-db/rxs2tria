@@ -1,6 +1,7 @@
 # this script contains render functions in JS for the rhandsontables
 # given the column configuration, create custom render functions in JS for the
-# automatic input validation for each cell (invalid cells get pink background and tippy with explanation)
+# automatic input validation for each cell (invalid cells get the invalid
+# background and a tooltip with explanation, cf. setTooltip() in inst/shiny_theme/js/tooltip.js)
 # need different renderers for different column types
 
 renderer_char <- function(required = NULL, min_length = NULL, max_length = NULL, regex_pattern = NULL, unique = NULL){
@@ -13,10 +14,8 @@ renderer_char <- function(required = NULL, min_length = NULL, max_length = NULL,
 
   htmlwidgets::JS(shiny::HTML(sprintf("
     function(instance, td, row, col, prop, value, cellProperties) {
-      // remove old tippy if necessary
-      if(td.hasOwnProperty('_tippy')) {
-        td._tippy.destroy();
-      }
+      // remove old tooltip
+      setTooltip(td, null);
 
       var isValid = true;
       var message = '';
@@ -52,8 +51,8 @@ renderer_char <- function(required = NULL, min_length = NULL, max_length = NULL,
 
       if (!isValid) {
         // set background color and tooltip
-        td.style.background = 'pink';
-        tippy(td, { content: message });
+        td.style.background = 'var(--data-invalid)';
+        setTooltip(td, message);
       } else {
         td.style.background = '';
       }
@@ -72,10 +71,8 @@ renderer_text <- function(required = NULL){
 
       Handsontable.renderers.HtmlRenderer.apply(this, arguments);
 
-      // remove old tippy if necessary
-      if(td.hasOwnProperty('_tippy')) {
-        td._tippy.destroy();
-      }
+      // remove old tooltip
+      setTooltip(td, null);
 
       var isValid = true;
       var message = '';
@@ -90,8 +87,8 @@ renderer_text <- function(required = NULL){
 
       if (!isValid) {
         // set background color and tooltip
-        td.style.background = 'pink';
-        tippy(td, { content: message });
+        td.style.background = 'var(--data-invalid)';
+        setTooltip(td, message);
       } else {
         td.style.background = '';
       }
@@ -107,10 +104,8 @@ renderer_drop <- function(required = NULL, options){
 
   htmlwidgets::JS(shiny::HTML(sprintf("
     function(instance, td, row, col, prop, value, cellProperties) {
-      // remove old tippy if necessary
-      if (td.hasOwnProperty('_tippy')) {
-        td._tippy.destroy();
-      }
+      // remove old tooltip
+      setTooltip(td, null);
 
       var isValid = true;
       var message = '';
@@ -129,8 +124,8 @@ renderer_drop <- function(required = NULL, options){
 
       if (!isValid) {
         // set background color and tooltip
-        td.style.background = 'pink';
-        tippy(td, { content: message });
+        td.style.background = 'var(--data-invalid)';
+        setTooltip(td, message);
       } else {
         td.style.background = '';
       }
@@ -150,10 +145,8 @@ renderer_auto <- function(required = NULL, options){
 
   htmlwidgets::JS(shiny::HTML(sprintf("
     function(instance, td, row, col, prop, value, cellProperties) {
-      // remove old tippy if necessary
-      if (td.hasOwnProperty('_tippy')) {
-        td._tippy.destroy();
-      }
+      // remove old tooltip
+      setTooltip(td, null);
 
       var isValid = true;
       var message = '';
@@ -172,8 +165,8 @@ renderer_auto <- function(required = NULL, options){
 
       if (!isValid) {
         // set background color and tooltip
-        td.style.background = 'pink';
-        tippy(td, { content: message });
+        td.style.background = 'var(--data-invalid)';
+        setTooltip(td, message);
       } else {
         td.style.background = '';
       }
@@ -195,10 +188,8 @@ renderer_num <- function(required = NULL, min_val = NULL, max_val = NULL){
 
   htmlwidgets::JS(shiny::HTML(sprintf("
     function(instance, td, row, col, prop, value, cellProperties) {
-      // remove old tippy if necessary
-      if(td.hasOwnProperty('_tippy')) {
-        td._tippy.destroy();
-      }
+      // remove old tooltip
+      setTooltip(td, null);
 
       var isValid = true;
       var message = '';
@@ -229,8 +220,8 @@ renderer_num <- function(required = NULL, min_val = NULL, max_val = NULL){
 
       if (!isValid) {
         // set background color and tooltip
-        td.style.background = 'pink';
-        tippy(td, { content: message });
+        td.style.background = 'var(--data-invalid)';
+        setTooltip(td, message);
       } else {
         td.style.background = '';
       }
@@ -250,10 +241,8 @@ renderer_check <- function(required = NULL, min_checks = NULL, max_checks = NULL
 
   htmlwidgets::JS(shiny::HTML(sprintf("
   function(instance, td, row, col, prop, value, cellProperties) {
-    // remove old tippy if necessary
-        if(td.hasOwnProperty('_tippy')) {
-          td._tippy.destroy();
-        }
+      // remove old tooltip
+      setTooltip(td, null);
 
     var isValid = true;
     var message = '';
@@ -279,8 +268,8 @@ renderer_check <- function(required = NULL, min_checks = NULL, max_checks = NULL
 
     if (!isValid) {
       // set background color and tooltip
-      td.style.background = 'pink';
-      tippy(td, { content: message });
+      td.style.background = 'var(--data-invalid)';
+      setTooltip(td, message);
     } else {
       td.style.background = '';
     }
@@ -298,10 +287,8 @@ renderer_date <- function(required = NULL){
 
   htmlwidgets::JS(shiny::HTML(sprintf("
     function(instance, td, row, col, prop, value, cellProperties) {
-      // remove old tippy if necessary
-      if(td.hasOwnProperty('_tippy')) {
-        td._tippy.destroy();
-      }
+      // remove old tooltip
+      setTooltip(td, null);
 
       var isValid = true;
       var message = '';
@@ -321,8 +308,8 @@ renderer_date <- function(required = NULL){
 
       if (!isValid) {
           // set background color and tooltip
-          td.style.background = 'pink';
-          tippy(td, { content: message });
+          td.style.background = 'var(--data-invalid)';
+          setTooltip(td, message);
       } else {
         td.style.background = '';
       }
@@ -388,24 +375,20 @@ hot_col_wrapper <- function(ht, col, col_config, renderer_js = NULL) {
 
 
 
-tippy_renderer <- function(tippies) {
-  tippies_js <- jsonlite::toJSON(tippies, auto_unbox = T, null = "null")
+tooltip_renderer <- function(tooltips) {
+  tooltips_js <- jsonlite::toJSON(tooltips, auto_unbox = T, null = "null")
   htmlwidgets::JS(shiny::HTML(
   sprintf("
     function(col, th) {
-      var tippies_js = %s;
-      var message = tippies_js[col];
-      if(th.hasOwnProperty('_tippy')) {th._tippy.destroy()} // destroy previous tippy instance if it exists
-      if (message != null && message != '') {
-        tippy(th, { content: message });
-      }
-    }", tippies_js)))
+      var tooltips_js = %s;
+      setTooltip(th, tooltips_js[col]);
+    }", tooltips_js)))
 }
 
 
 #' Render a metadata input rhandsontable with per-column validators and tooltips
 #'
-#' Builds an editable rhandsontable with column headers, tippy tooltips and the
+#' Builds an editable rhandsontable with column headers, header tooltips and the
 #' per-column validation renderers derived from the schema-based column configs.
 #' Column headers and tooltips are ordered to match `data`.
 #'
@@ -415,7 +398,9 @@ tippy_renderer <- function(tippies) {
 #'   if `NULL`, renderers are built per column on the fly.
 #' @param fixed_cols Number of left columns to freeze (default 0).
 #' @param col_widths Optional named vector of relative column widths (px);
-#'   unlisted columns get 120. Columns are stretched to fill the table.
+#'   unlisted columns get 120. If `NULL` (default), columns size to their
+#'   values, between their header / dropdown options and 300. Columns are
+#'   stretched to fill the table.
 #' @param editable Optional column names to render as editable with
 #'   validation renderers; all other columns are read-only without validation.
 #'   If `NULL` (default), all columns are rendered as editable.
@@ -423,10 +408,27 @@ tippy_renderer <- function(tippies) {
 render_meta_hot <- function(data, tbl_props, renderers = NULL, fixed_cols = 0,
                             col_widths = NULL, editable = NULL) {
   colHeaders <- sapply(tbl_props, function(x) x$title)[names(data)]
-  # wrap long headers onto two lines to keep columns narrow (also used as hot_col keys)
+  # wrap headers that are longer than their column's values or dropdown
+  # options (headers also used as hot_col keys)
+  val_chars <- purrr::map_int(
+    data, function(x) max(nchar(as.character(x)), 0L, na.rm = TRUE))
+  # dropdown options plus the arrow
+  enum_chars <- purrr::map_int(tbl_props[names(data)], function(x) {
+    if (identical(x$htType, "dropdown")) max(nchar(x$enum), 0L, na.rm = TRUE) + 3L else 0L
+  })
   colHeaders <- stats::setNames(
-    gsub("\n", "<br>", stringr::str_wrap(colHeaders, width = 18)), names(colHeaders))
-  tippies    <- sapply(tbl_props, function(x) x$description)[names(data)]
+    purrr::map2_chr(colHeaders, pmax(val_chars, enum_chars, 18), function(h, w) {
+      gsub("\n", "<br>", stringr::str_wrap(h, width = w))
+    }),
+    names(colHeaders))
+  header_lines <- strsplit(colHeaders, "<br>", fixed = TRUE)
+  header_chars <- purrr::map_int(header_lines, function(x) max(nchar(x)))
+  # columns size to their values (also while typing), at least as wide as the
+  # widest header line and dropdown option, at most 300px (longer values wrap)
+  min_widths <- pmax(header_chars, enum_chars) * 7 + 20
+  # one header height for all columns, so the frozen left columns line up
+  n_lines <- max(lengths(header_lines))
+  tooltips <- sapply(tbl_props, function(x) x$description)[names(data)]
 
   ht_height <- min(max(nrow(data) * ht_row_height, ht_min_height), ht_max_height)
 
@@ -438,7 +440,14 @@ render_meta_hot <- function(data, tbl_props, renderers = NULL, fixed_cols = 0,
     stretchH = "all",
     height = ht_height,
     colHeaders = unname(colHeaders),
-    afterGetColHeader = tippy_renderer(tippies))
+    columnHeaderHeight = 6 + 18 * n_lines,
+    modifyColWidth = htmlwidgets::JS(sprintf(
+      "function(width, col) {
+        var minw = %s;
+        return Math.min(Math.max(width || 0, minw[col]), 300);
+      }", jsonlite::toJSON(unname(min_widths)))),
+    afterGetColHeader = tooltip_renderer(tooltips),
+    afterInit = htmlwidgets::JS("function() { fillToLastRow(this); }"))
   if (fixed_cols > 0) {
     ht <- ht |> rhandsontable::hot_cols(fixedColumnsLeft = fixed_cols)
   }

@@ -1,4 +1,16 @@
-# rxs2tria (0.1.4)
+# rxs2tria 0.1.5
+
+* `write_QWAdata()` writes only the components given by `file_cells` / `file_rings`, or with `dir` the components present in `x`. `read_QWAdata(dir =)` reads only files named `[{dataset_name}_]QWAcells/QWArings.csv(.gz)`; the `write_*()` functions inform when a file name does not follow this pattern.
+* More checks in the `check_*()` functions: duplicate and invalid ORCIDs, licence "other" details, additional components, negative values in `QWAdata`, inconsistent duplicate-ring flags.
+* `get_roxas_files()` and `compile_supplementary()` handle all image formats supported by ROXAS (AI) for the original images.
+* Fewer, grouped messages. `check_QWAimages()` warns on images without settings or image file data and on missing or invalid `spatial_resolution` / `outmost_year`.
+* `launch_flags_app(data, meta, profile, dir)` and `launch_metadata_app(meta, dir)` take the objects to edit, load from and save to files via ShinyFiles dialogs, and return the edited objects on quit.
+* Both apps: unsaved-changes indicator and leave-page guard, "Save" / "Save as…" and "Quit app".
+* Flags app: new layout (resizable plot, column selection with flagged counts); multi-select species and site filters; preferred image type, and the annotated image opens when the original is missing; invalid or incomplete input is refused on load. Output contains all available loaded data (rings, cells, images metadata, profile).
+* Metadata app: same layout as the flags app; Crossref citation search removed.
+* Docs: new `vignette("update-combine")`; `vignette("QWAdata")` lists all cells and rings columns.
+
+# rxs2tria 0.1.4
 
 ## Breaking changes
 

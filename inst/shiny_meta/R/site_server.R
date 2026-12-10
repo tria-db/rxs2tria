@@ -1,5 +1,5 @@
 # SERVER -----------------------------------------------------------------------
-site_server <- function(id, main_session, images_in, site_tbls_in, countries_list) {
+site_server <- function(id, main_session, images_in, site_tbls_in, countries_list, unsaved) {
   shiny::moduleServer(id, function(input, output, session) {
     ns <- session$ns
 
@@ -7,6 +7,11 @@ site_server <- function(id, main_session, images_in, site_tbls_in, countries_lis
     shiny::observe({
       bslib::accordion_panel_close(id = 'map_acc', values = TRUE)
     }) |> shiny::bindEvent(1) # to fire the event once at startup
+
+    # user edits in the tables (cf. observe_hot_edits())
+    for (tbl in c("site_table", "tree_table", "wp_table", "slide_table")) {
+      observe_hot_edits(input, tbl, unsaved)
+    }
 
     # initialize reactiveVals (responding to changes in input data)
     site_data_in <- shiny::reactiveVal(NULL)
@@ -135,45 +140,6 @@ site_server <- function(id, main_session, images_in, site_tbls_in, countries_lis
       site_data_in(current_df)
     })
 
-    # import data from file: show modal for confirmation
-    shiny::observeEvent(input$file_sites, {
-      #show_ht_import_modal(ns, 'import_site_data')
-    })
-
-    # observe confirm import data button
-    shiny::observeEvent(input$import_site_data, {
-      shiny::removeModal()
-      # safe_block({
-      #   imported <- load_single_table(input$file_sites$datapath, 'site_data', site_tbl,
-      #                                 force_required = FALSE, col_names = input$col_names, skip = input$skip)
-      #
-      #   # match with the inferred structure from df_meta
-      #   df_meta <- start_info$input_meta$df %>%
-      #     dplyr::group_by(site) %>%
-      #     dplyr::summarise(n = dplyr::n_distinct(tree_code)) %>%
-      #     dplyr::rename(site_code = site, n_trees = n)
-      #
-      #   # if imported (site_code, n_trees) is a true subset of df_meta, then update site_data_in
-      #   matched_rows <- nrow(dplyr::inner_join(imported, df_meta, by = c('site_code', 'n_trees')))
-      #
-      #   # TODO: can n_trees be NA?
-      #   if (nrow(imported) > 0 && matched_rows > 0) {
-      #     if ((matched_rows < nrow(imported)) || (matched_rows < nrow(df_meta))) {
-      #       warning("Some site_codes could not be matched or found.")
-      #     }
-      #     df_site <- df_meta |>
-      #       dplyr::left_join(imported, by = c('site_code', 'n_trees'))
-      #     site_data_in(df_site)
-      #   } else {
-      #     stop("No valid site_codes found.")
-      #   }
-      # },
-      # err_title = "Error loading data", err_message = "An error occurred while loading data:",
-      # propagate_err = FALSE,
-      # warn_message = "A warning occurred while loading data:"
-      # )
-    })
-
 
   # site networks ---
   # TODO: reset site networks if data is reloaded / df_meta or site_data_in are changed
@@ -195,7 +161,7 @@ site_server <- function(id, main_session, images_in, site_tbls_in, countries_lis
         easyClose = TRUE,
         footer = shiny::tagList(
           shiny::modalButton("Cancel"),
-          shiny::actionButton(ns("btn_trans_nw"), "Add")
+          shiny::actionButton(ns("btn_trans_nw"), "Add", class = "btn-secondary")
         )
       ))
     })

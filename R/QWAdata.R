@@ -5,21 +5,24 @@
 #' This function takes the raw QWA data (cells and rings dataframes) and returns an
 #' extended version of the rings data frame, with additional rows for years that
 #' were only present in the cells data / missing altogether, and an additional 
-#' column for the number of cells per ring (cno, derived from cells data).
+#' column for the number of cells per ring (cno, derived from cells data; `NA`
+#' for images without cells data).
 #'
 #' @param QWA_data a list containing the cells and rings dataframes
 #' @param meta a [QWAimages] object or data frame with `image_label`,
 #'   `woodpiece_label` and `slide_label`, labelling images without rings rows
+#' @param quiet If `TRUE`, images without rings rows are not reported
+#'   ([collect_raw_data()] reports them with the other missing data).
 #' @return an extended data frame of rings data
 #' @noRd
-complete_rings <- function(QWA_data, meta) {
+complete_rings <- function(QWA_data, meta, quiet = FALSE) {
   df_rings <- QWA_data$rings
   logical_cols <- names(df_rings)[sapply(df_rings, is.logical)]
   fill_logical <- setNames(rep(list(FALSE), length(logical_cols)), logical_cols)
 
   if (!is.null(QWA_data$cells)) {
     imgs_no_rings <- setdiff(QWA_data$cells$image_label, df_rings$image_label)
-    if (length(imgs_no_rings) > 0) {
+    if (!quiet && length(imgs_no_rings) > 0) {
       cli::cli_inform(c(
         "i" = "{length(imgs_no_rings)} image{?s} with cells but without rings rows, rings built from the cells (without ring measurements):",
         cli_truncated_list(imgs_no_rings)))
@@ -34,7 +37,7 @@ complete_rings <- function(QWA_data, meta) {
       dplyr::full_join(df_rings, by = c('image_label', 'year')) |>
       dplyr::arrange(.data$image_label, .data$year) |>
       dplyr::group_by(.data$image_label) |>
-      tidyr::complete(year = tidyr::full_seq(.data$year, 1),
+      tidyr::complete(year = tidyr::full_seq(.data$year, 1L),
                       fill = c(list(cno = 0), fill_logical)) |>
       tidyr::fill("woodpiece_label", "slide_label", .direction = 'downup') |>
       dplyr::ungroup() |>
@@ -43,7 +46,10 @@ complete_rings <- function(QWA_data, meta) {
       dplyr::mutate(woodpiece_label = dplyr::coalesce(.data$woodpiece_label, .data$woodpiece_label.meta),
                     slide_label = dplyr::coalesce(.data$slide_label, .data$slide_label.meta)) |>
       dplyr::select("woodpiece_label", "slide_label", "image_label", "year", "cno",
-                    dplyr::everything(), -dplyr::ends_with(".meta"))
+                    dplyr::everything(), -dplyr::ends_with(".meta")) |>
+      # images without cells data: cell count unknown
+      dplyr::mutate(cno = dplyr::if_else(
+        .data$image_label %in% QWA_data$cells$image_label, .data$cno, NA))
   } else {
     if ("cno" %in% names(df_rings)) {
       fill_logical <- c(list(cno = 0), fill_logical)
@@ -51,7 +57,7 @@ complete_rings <- function(QWA_data, meta) {
     df_rings |>
       dplyr::arrange(.data$image_label, .data$year) |>
       dplyr::group_by(.data$image_label) |>
-      tidyr::complete(year = tidyr::full_seq(.data$year, 1),
+      tidyr::complete(year = tidyr::full_seq(.data$year, 1L),
                       fill = fill_logical) |>
       tidyr::fill("woodpiece_label", "slide_label", .direction = 'downup') |>
       dplyr::ungroup() |>
@@ -135,6 +141,30 @@ check_flags_na <- function(df_rings, strict = FALSE) {
   ), strict)
 }
 
+# duplicate-ring flags (complete_flags()): duplicate_ring where a woodpiece has
+# several rings rows in a year, exactly one of them with exclude_dupl FALSE,
+# else exclude_dupl FALSE; warns (abort with strict)
+#' @noRd
+check_duplicate_flags <- function(df_rings, strict = FALSE) {
+  if (!all(c("duplicate_ring", "exclude_dupl") %in% names(df_rings))) return(invisible(TRUE))
+  bad <- df_rings |>
+    dplyr::group_by(.data$woodpiece_label, .data$year) |>
+    dplyr::summarise(
+      ok = isTRUE(all(.data$duplicate_ring == (dplyr::n() > 1))) &&
+        sum(!.data$exclude_dupl, na.rm = TRUE) == 1,
+      .groups = "drop"
+    ) |>
+    dplyr::filter(!.data$ok)
+  if (nrow(bad) == 0) return(invisible(TRUE))
+
+  report_issue(c(
+    "!" = "{.field rings}: duplicate-ring flags inconsistent in {nrow(bad)} woodpiece-year{?s}:",
+    cli_truncated_list(paste(bad$woodpiece_label, bad$year)),
+    "i" = "{.field duplicate_ring} must be {.val TRUE} where a woodpiece has several rings rows in a year, and exactly one of them {.field exclude_dupl} {.val FALSE}.",
+    "i" = "Correct them, or drop {.field duplicate_ring} and {.field exclude_dupl} and rerun {.fn complete_QWAdata} (recomputes only these two)."
+  ), strict)
+}
+
 # ring years after outmost_year + 1 (incomplete outermost ring) warn (abort
 # with strict); images without outmost_year are reported (I), images not in
 # df_meta are skipped
@@ -151,15 +181,14 @@ check_outmost_year <- function(df_rings, df_meta, strict = FALSE) {
   unchecked <- unique(df$image_label[is.na(df$outmost_year)])
   if (length(unchecked) > 0) {
     cli::cli_inform(c(
-      "i" = "{.field outmost_year} missing for {length(unchecked)} image{?s}, ring years not checked against it:",
-      cli_truncated_list(unchecked)
+      "i" = "{.field outmost_year} missing for {length(unchecked)} image{?s}, their ring years are not checked against it."
     ))
   }
 
   after <- unique(df$image_label[which(df$last_year > df$outmost_year + 1)])
   if (length(after) > 0) {
     return(report_issue(c(
-      "!" = "Ring years after {.field outmost_year} (+ 1 for an incomplete ring) in {length(after)} image{?s}:",
+      "!" = "Ring years after {.field outmost_year}+1 in {length(after)} image{?s}:",
       cli_truncated_list(after),
       "i" = "Check the dating of these images or {.field outmost_year} in the {.cls QWAimages} object."
     ), strict))
@@ -205,7 +234,7 @@ check_cells_key <- function(df_cells, strict = FALSE) {
   if (any(dupl)) {
     imgs <- unique(df_cells$image_label[dupl])
     return(report_issue(c(
-      "!" = "{.field cells}: {sum(dupl)} row{?s} with duplicate {.field {key}} (the cells key in TRIA) in {length(imgs)} image{?s}:",
+      "!" = "{.field cells}: duplicate cells - {sum(dupl)} row{?s} with duplicate {.field {key}} in {length(imgs)} image{?s}:",
       cli_truncated_list(imgs)
     ), strict))
   }
@@ -245,21 +274,18 @@ check_cells_rings <- function(x, strict = FALSE) {
   }
 
   ok <- TRUE
-  hint_reread <- "Check their {.field {c('fname_cells', 'fname_rings')}} output files and re-read them with {.fn update_QWAdata}."
   only_cells <- setdiff(imgs_cells, imgs_rings)
   if (length(only_cells) > 0) {
     ok <- report_issue(c(
       "!" = "{length(only_cells)} image{?s} in {.field cells} but not in {.field rings}:",
-      cli_truncated_list(only_cells),
-      "i" = hint_reread
+      cli_truncated_list(only_cells)
     ), strict)
   }
   only_rings <- setdiff(imgs_rings, imgs_cells)
   if (length(only_rings) > 0) {
     ok <- report_issue(c(
       "!" = "{length(only_rings)} image{?s} in {.field rings} but not in {.field cells}:",
-      cli_truncated_list(only_rings),
-      "i" = hint_reread
+      cli_truncated_list(only_rings)
     ), strict)
   }
 
@@ -292,9 +318,8 @@ check_cells_rings <- function(x, strict = FALSE) {
       dplyr::filter(!.data$has_mrw)
     if (nrow(no_mrw) > 0) {
       ok <- report_issue(c(
-        "!" = "{.field rings}: {nrow(no_mrw)} image{?s} without ring measurements ({.field mrw}):",
-        cli_truncated_list(no_mrw$image_label),
-        "i" = hint_reread
+        "!" = "{.field rings}: {nrow(no_mrw)} image{?s} without ring measurements:",
+        cli_truncated_list(no_mrw$image_label)
       ), strict)
     }
   }
@@ -409,8 +434,9 @@ complete_measures <- function(QWA_data) {
     if (eww_needed) {
       df_rings <- df_rings |> 
         dplyr::left_join(df_ewlw, by = c("image_label", "year")) |> 
-        dplyr::mutate(eww = dplyr::if_else(.data$max_EW_sector >= 0,
-          .data$max_EW_sector*.data$mrw/100, 0)) |> 
+        dplyr::mutate(eww = dplyr::if_else(
+          dplyr::coalesce(.data$mrw == 0, FALSE), 0, # also for rings without cells
+          dplyr::if_else(.data$max_EW_sector >= 0, .data$max_EW_sector*.data$mrw/100, 0))) |>
         dplyr::select(!"max_EW_sector")
     }
   }
@@ -428,20 +454,14 @@ complete_measures <- function(QWA_data) {
     dplyr::select(-dplyr::any_of(ring_meas_all),
                   dplyr::any_of(ring_meas_all))
 
-  cell_meas_existing <- setdiff(cell_meas_all, cell_meas_missing)
-  ring_meas_existing <- setdiff(ring_meas_all, ring_meas_missing)
-
-  cli::cli_inform(c(
-    "v" = "Cell and ring measures completed",
-    "i" = if (length(cell_meas_missing) > 0) 
-            "Derived cell measures: {.field {cell_meas_missing}}", 
-    # "i" = if (length(cell_meas_existing) > 0)
-    #         "derived cell measures already present: {.field {cell_meas_existing}}",
-    "i" = if (length(ring_meas_missing) > 0) 
-            "Derived ring measures: {.field {ring_meas_missing}}"
-    # "i" = if (length(ring_meas_existing) > 0)
-    #         "derived ring measures already present: {.field {ring_meas_existing}}"
-  ))
+  if (length(cell_meas_missing)+length(ring_meas_missing) > 0) {
+    cli::cli_inform(c(
+      "i" = if (length(cell_meas_missing) > 0) 
+              "Derived cell measures: {.field {cell_meas_missing}}", 
+      "i" = if (length(ring_meas_missing) > 0) 
+              "Derived ring measures: {.field {ring_meas_missing}}"
+    ))
+  }
 
   new_QWAdata(cells = df_cells, rings = df_rings)
 }
@@ -490,16 +510,17 @@ complete_measures <- function(QWA_data) {
 #' @param x a `QWAdata` object containing the cells and rings dataframes
 #' @param meta a [QWAimages] object or data.frame providing image-level
 #'   information on `spatial_resolution` (required for the incomplete
-#'   innermost ring check) and `outmost_year`.
+#'   innermost ring check). Only used if `incomplete_ring` is not yet in
+#'   `x$rings`, may be `NULL` otherwise.
 #' @param exclude_mode Deprecated. `"either"` initialises `exclude_issues`
 #'   from incomplete or missing rings, `"incomplete_only"` from incomplete
 #'   rings only (now the default behaviour).
 #' @returns A `QWAdata` object with the validated data: cells unchanged, rings
 #'   with added flag columns.
 #' @export
-#'
 complete_flags <- function(x, meta, exclude_mode = NULL) {
   validate_QWAdata(x)
+  
   all_flag_cols <- c("incomplete_ring", "missing_ring", "duplicate_ring", "exclude_dupl", "exclude_issues")
   flag_cols_missing <- setdiff(all_flag_cols, names(x$rings))
   flag_cols_existing <- intersect(all_flag_cols, names(x$rings))
@@ -507,16 +528,21 @@ complete_flags <- function(x, meta, exclude_mode = NULL) {
   df_rings_log <- x$rings
 
   if ("incomplete_ring" %in% flag_cols_missing) {
-    consequence <- "Their innermost rings are flagged as incomplete."
-    check_images_in_meta(
-      unique(df_rings_log$image_label), meta, "rings",
-      consequence = consequence,
-      hint = "Pass the {.cls QWAimages} object the data were read with, or run {.fn update_QWAdata}."
-    )
-    check_spatial_resolution(
-      meta[meta$image_label %in% df_rings_log$image_label, ],
-      consequence = consequence
-    )
+    checkmate::assert_data_frame(meta)
+    checkmate::assert_names(names(meta),
+      must.include = c("image_label", "spatial_resolution"))
+    # no spatial_resolution (missing value or image not in meta): innermost
+    # ring always flagged as incomplete
+    imgs <- unique(df_rings_log$image_label)
+    no_res <- is.na(meta$spatial_resolution[match(imgs, meta$image_label)])
+    not_meta <- !imgs %in% meta$image_label
+    if (any(no_res)) {
+      cli::cli_inform(c(
+        "i" = "{.field spatial_resolution} missing for {sum(no_res)} image{?s}, their innermost rings are always flagged as incomplete.",
+        if (any(not_meta)) c(" " = "{sum(not_meta)} image{?s} not found in {.arg meta}, check your inputs.")
+      ))
+    }
+    # TODO: same logic for roxas ai innermost rings?
     df_rings_log <- flag_incomplete_rings(df_rings_log, x$cells, meta)
   }
 
@@ -524,21 +550,12 @@ complete_flags <- function(x, meta, exclude_mode = NULL) {
     df_rings_log <- df_rings_log |>
       dplyr::mutate(missing_ring = !.data$incomplete_ring &                  # wedging ring: cannot assess for incomplete in image 
                                     dplyr::coalesce(.data$mrw < 10, FALSE) | # close to 0 mrw, or close to 0 cno if mrw is na
-                                    (.data$cno < 5 & is.na(.data$mrw)),      # a wide ring with no cells usually has other issues
+                                    (dplyr::coalesce(.data$cno < 5, FALSE) & is.na(.data$mrw)), # a wide ring with no cells usually has other issues
                     no_MRW_other = is.na(.data$mrw) & !(.data$outermost_ring | .data$innermost_ring)) # TODO: check if this ever occurs and for what reason
-    # for missing rings, we want area and width set to 0
-    missing_to_zero <- c("mrw","ra")
-    df_rings_log <- df_rings_log |>
-      dplyr::mutate(
-        dplyr::across(dplyr::any_of(missing_to_zero),
-          \(x) dplyr::if_else(.data$missing_ring & is.na(x) & .data$cno < 5, 0, x)),
-        dplyr::across(dplyr::any_of(c("eww","lww")), # if mrw is 0 -> eww and lww also 0
-         \(x) dplyr::if_else(is.na(x) & dplyr::coalesce(.data$mrw == 0, FALSE), 0, x))
-      )
   }
 
   if (any(c("duplicate_ring", "exclude_dupl") %in% flag_cols_missing)) {
-    df_rings_log <- flag_duplicate_rings(df_rings_log) # replace with duplicate_sel?
+    df_rings_log <- flag_duplicate_rings(df_rings_log) 
   }
 
   mode <- resolve_exclude_mode(exclude_mode)
@@ -561,12 +578,11 @@ complete_flags <- function(x, meta, exclude_mode = NULL) {
         'incomplete_inner', 'incomplete_innerv2', 'incomplete_fct_check',
         'no_MRW_other')))
 
-  cli::cli_inform(c(
-    "v" = "Ring flag columns completed",
-    "i" = "Derived flag columns: {.field {flag_cols_missing}}"
-    # "i" = if (length(flag_cols_existing) > 0)
-    #         "Flag columns already present (not overwritten): {.field {flag_cols_existing}}"
-  ))
+  if (length(flag_cols_missing) > 0) {
+    cli::cli_inform(c(
+      "i" = "Derived flag columns: {.field {flag_cols_missing}}"
+    ))
+  }
 
   new_QWAdata(cells = x$cells, rings = df_rings_log)
 }
@@ -791,7 +807,8 @@ as_QWAdata <- function(x) {
 complete_QWAdata <- function(x, meta, exclude_mode = NULL) {
   validate_QWAdata(x)
   validate_QWAimages(meta)
-  checkmate::assert_subset(c("spatial_resolution", "outmost_year"), names(meta))
+  checkmate::assert_names(names(meta),
+    must.include = c("spatial_resolution", "outmost_year"))
 
   # align to schema (extra columns kept)
   if (!is.null(x$cells)) x$cells <- align_data(x$cells, "cells")
@@ -809,9 +826,7 @@ complete_QWAdata <- function(x, meta, exclude_mode = NULL) {
   # TODO: option to initialise complete set of flags incl the manual ones?
   x <- complete_flags(x, meta, exclude_mode = exclude_mode)
 
-  cli::cli_alert_success("Added derived measures and flags to `QWAdata` object")
   x
-
 }
 
 
@@ -850,7 +865,8 @@ check_QWAdata <- function(x, strict = FALSE, exclude_mode = NULL) {
     if (is.null(x[[comp]])) next
     tbl_props <- schema_tbl_props(comp)
     ok <- c(ok, check_data_schema(x[[comp]], tbl_props, comp, strict))
-    check_missing_opt(x[[comp]], tbl_props, comp)
+    # derived columns are recomputed by complete_QWAdata(), not part of TRIA files
+    check_missing_opt(x[[comp]], tbl_props, comp, skip = schema_cols(comp, "derived"))
   }
 
   if (!is.null(x$cells)) {
@@ -861,7 +877,8 @@ check_QWAdata <- function(x, strict = FALSE, exclude_mode = NULL) {
   }
   if (!is.null(x$rings)) {
     ok <- c(ok, check_ring_years(x$rings, strict = strict),
-            check_flags_na(x$rings, strict))
+            check_flags_na(x$rings, strict),
+            check_duplicate_flags(x$rings, strict))
   }
   ok <- c(ok, check_cells_rings(x, strict))
 
@@ -877,15 +894,17 @@ check_QWAdata <- function(x, strict = FALSE, exclude_mode = NULL) {
 #' Write a QWAdata object to files
 #'
 #' Cells and rings are written as (compressed) CSV files. Empty values are
-#' written as empty fields.
+#' written as empty fields. To write only one component, provide only the
+#' corresponding `file_cells`/`file_rings` argument.
 #'
 #' @param x A [QWAdata] object.
-#' @param dir Directory to write to. Files are auto-named
-#'   `{dataset_name}_QWAcells.csv(.gz)` and
+#' @param dir Directory to write the components present in `x` to. Files are
+#'   auto-named `{dataset_name}_QWAcells.csv(.gz)` and
 #'   `{dataset_name}_QWArings.csv(.gz)`. Mutually exclusive with
 #'   `file_cells`/`file_rings`.
 #' @param file_cells,file_rings Explicit output paths for the cells and rings
-#'   CSV files. Both must be provided together. Mutually exclusive with `dir`.
+#'   CSV files. Either or both may be given; only the given components are
+#'   written. Mutually exclusive with `dir`.
 #' @param dataset_name Name prefix for auto-generated filenames when using
 #'   `dir`. If omitted, files are named `QWAcells.csv(.gz)` and
 #'   `QWArings.csv(.gz)`.
@@ -897,7 +916,8 @@ check_QWAdata <- function(x, strict = FALSE, exclude_mode = NULL) {
 #' @param keep_derived If `FALSE`, derived columns (`colType` `"derived"`, e.g.
 #'   cell measures computed from other columns) are not written. They can be
 #'   recomputed with [complete_QWAdata()]. Default `TRUE`.
-#' @returns A named list of written file paths, invisibly.
+#' @returns A named list of written file paths (`NULL` for components not
+#'   written), invisibly.
 #' @seealso [read_QWAdata()], [write_QWAprofile()]
 #' @export
 write_QWAdata <- function(x, dir = NULL,
@@ -908,51 +928,45 @@ write_QWAdata <- function(x, dir = NULL,
   validate_QWAdata(x)
   checkmate::assert_flag(drop_empty)
   checkmate::assert_flag(keep_derived)
+  # characters not allowed in file names (Windows)
+  checkmate::assert_string(dataset_name, pattern = '^[^/\\\\:*?"<>|]+$', null.ok = TRUE)
   use_dir <- !is.null(dir)
-  use_files <- !is.null(file_cells) && !is.null(file_rings)
-  if (use_dir == use_files) {
+  any_files <- !is.null(file_cells) || !is.null(file_rings)
+  if (use_dir == any_files) {
     cli::cli_abort(
-      "Provide either {.arg dir} or both {.arg file_cells} and {.arg file_rings}.")
+      "Provide either {.arg dir} or {.arg file_cells}/{.arg file_rings}, not both or neither.")
   }
 
   if (use_dir) {
     checkmate::assert_directory_exists(dir)
-    ext <- if (compress) ".csv.gz" else ".csv"
-    if (is.null(dataset_name)) {
-      base_cells <- "QWAcells"
-      base_rings <- "QWArings"
-    } else {
-      prefix <- gsub("[^[:alnum:]_-]", "_", dataset_name)
-      base_cells <- paste0(prefix, "_QWAcells")
-      base_rings <- paste0(prefix, "_QWArings")
-    }
-    file_cells <- file.path(dir, paste0(base_cells, ext))
-    file_rings <- file.path(dir, paste0(base_rings, ext))
+    ext <- if (compress) "csv.gz" else "csv"
+    if (!is.null(x$cells)) file_cells <- qwa_file_path(dir, "cells", ext, dataset_name)
+    if (!is.null(x$rings)) file_rings <- qwa_file_path(dir, "rings", ext, dataset_name)
   } else {
-    if (compress && fs::path_ext(file_cells) != "gz") {
+    if (!is.null(file_cells) && is.null(x$cells)) {
+      cli::cli_abort("{.arg file_cells} is given, but {.arg x} has no cells.")
+    }
+    if (!is.null(file_rings) && is.null(x$rings)) {
+      cli::cli_abort("{.arg file_rings} is given, but {.arg x} has no rings.")
+    }
+    if (!is.null(file_cells) && compress && fs::path_ext(file_cells) != "gz") {
       file_cells <- paste0(file_cells, ".gz")
     }
-    if (compress && fs::path_ext(file_rings) != "gz") {
+    if (!is.null(file_rings) && compress && fs::path_ext(file_rings) != "gz") {
       file_rings <- paste0(file_rings, ".gz")
     }
   }
-  checkmate::assert_path_for_output(file_cells, overwrite = overwrite)
-  checkmate::assert_path_for_output(file_rings, overwrite = overwrite)
+  files <- purrr::compact(list(cells = file_cells, rings = file_rings))
+  for (f in files) checkmate::assert_path_for_output(f, overwrite = overwrite)
 
-  if (!keep_derived) {
-    x$cells <- x$cells[setdiff(names(x$cells), schema_cols("cells", "derived"))]
-    x$rings <- x$rings[setdiff(names(x$rings), schema_cols("rings", "derived"))]
+  for (comp in names(files)) {
+    df <- x[[comp]]
+    if (!keep_derived) df <- df[setdiff(names(df), schema_cols(comp, "derived"))]
+    check_qwa_file_name(files[[comp]], comp)
+    write_replace(files[[comp]], \(f) vroom::vroom_write(prepare_write(df, comp, drop_empty), f,
+                                                         delim = ",", na = ""))
+    cli::cli_inform(c("v" = "{.field {comp}} written to {.file {files[[comp]]}}"))
   }
-
-  vroom::vroom_write(prepare_write(x$cells, "cells", drop_empty), file_cells,
-                     delim = ",", na = "")
-  vroom::vroom_write(prepare_write(x$rings, "rings", drop_empty), file_rings,
-                     delim = ",", na = "")
-
-  cli::cli_inform(c(
-    "v" = "Cells written to {.file {file_cells}}",
-    "v" = "Rings written to {.file {file_rings}}"
-  ))
 
   invisible(list(file_cells = file_cells, file_rings = file_rings))
 }
@@ -963,14 +977,16 @@ write_QWAdata <- function(x, dir = NULL,
 #' component (e.g. to avoid reading a large cells file when only rings are
 #' needed), provide only the corresponding `file_cells`/`file_rings` argument.
 #'
-#' @param dir Directory to search for cells and rings files. Both are read if
-#'   found; if one is missing, a warning is issued and that component is
-#'   omitted. Mutually exclusive with `file_cells`/`file_rings`.
+#' @param dir Directory to search for files named
+#'   `[{dataset_name}_]QWAcells.csv(.gz)` and
+#'   `[{dataset_name}_]QWArings.csv(.gz)` (as written by [write_QWAdata()]).
+#'   Both are read if found; if one is missing, a warning is issued and that
+#'   component is omitted. Mutually exclusive with `file_cells`/`file_rings`.
 #' @param file_cells,file_rings Explicit paths to the cells and rings CSV
 #'   files. Either or both may be given; the omitted component is `NULL` in
 #'   the returned [QWAdata] object. Mutually exclusive with `dir`.
-#' @param dataset_name Optional string to disambiguate when multiple matching
-#'   files are found in `dir`.
+#' @param dataset_name Prefix of the file names in `dir` (as in
+#'   [write_QWAdata()]), to choose between several datasets in `dir`.
 #' @returns A [QWAdata] object.
 #' @seealso [write_QWAdata()], [read_QWAprofile()]
 #' @export
@@ -984,55 +1000,69 @@ read_QWAdata <- function(dir = NULL, file_cells = NULL, file_rings = NULL,
   }
 
   if (use_dir) {
-    checkmate::assert_directory_exists(dir)
-    csv_files <- fs::dir_ls(fs::path_abs(dir), type = "file",
-                            regexp = "\\.csv(\\.gz)?$")
-
-    filter_candidates <- function(pattern) {
-      basenames <- fs::path_file(csv_files)
-      cands <- csv_files[grep(pattern, basenames)]
-      if (!is.null(dataset_name)) cands <- cands[grep(dataset_name, fs::path_file(cands))]
-      cands
+    qwa_files <- find_qwa_files(dir)
+    qwa_files <- qwa_files[qwa_files$type %in% c("cells", "rings"), ]
+    prefixes <- unique(stats::na.omit(qwa_files$prefix))
+    if (!is.null(dataset_name)) {
+      qwa_files <- qwa_files[qwa_files$prefix %in% dataset_name, ]
     }
 
-    resolve <- function(component, pattern) {
-      cands <- filter_candidates(pattern)
-      if (length(cands) > 1)
-        cli::cli_abort("Could not uniquely identify a {component} file in {.path {dir}} ({length(cands)} matches).")
-      if (length(cands) == 0) {
-        cli::cli_warn("No {component} file found in {.path {dir}}, skipping.")
-        return(NULL)
+    resolve <- function(component) {
+      cands <- qwa_files[qwa_files$type == component, ]
+      if (nrow(cands) > 1) {
+        cli::cli_abort(c(
+          "Could not uniquely identify a {component} file in {.path {dir}} ({nrow(cands)} matches).",
+          "i" = "Choose one with {.arg dataset_name}: {.val {unique(cands$prefix)}}"
+        ))
       }
-      cands
+      if (nrow(cands) == 1) cands$file
     }
 
-    file_cells <- resolve("cells", "cells")
-    file_rings <- resolve("rings", "rings")
+    file_cells <- resolve("cells")
+    file_rings <- resolve("rings")
+    if (is.null(file_cells) && is.null(file_rings)) {
+      cli::cli_abort(c(
+        "No cells or rings file found in {.path {dir}}.",
+        "i" = if (length(prefixes) > 0) "Available {.arg dataset_name}s: {.val {prefixes}}"
+      ))
+    }
+    if (is.null(file_cells)) cli::cli_warn("No cells file found in {.path {dir}}, skipping.")
+    if (is.null(file_rings)) cli::cli_warn("No rings file found in {.path {dir}}, skipping.")
   }
 
   rings <- NULL
   cells <- NULL
 
+  # one progress line, updated per phase, ending with the files found in dir
+  # (explicit files are known to the caller)
+  phase <- "rings"
+  msg_done <- if (use_dir) {
+    "{.cls QWAdata} read from {.file {fs::path_file(c(file_cells, file_rings))}}"
+  } else {
+    "{.cls QWAdata} read"
+  }
+  cli::cli_progress_step("Reading {.cls QWAdata}: {phase}", msg_done = msg_done)
+
   if (!is.null(file_rings)) {
-    cli::cli_inform(c(" " = "Reading rings data from {.file {file_rings}}..."))
     rings <- vroom::vroom(file_rings, show_col_types = FALSE)
     # back-compatibility: older files used dh_w / dh_m for what are now dhw / dhm
     legacy <- c(dhw = "dh_w", dhm = "dh_m") # new = old
     rings <- rings |>
       dplyr::rename(dplyr::any_of(legacy))
-    cli::cli_inform(c("v" = "{nrow(rings)} rings read from file"))
   }
 
+  phase <- "cells"
+  cli::cli_progress_update()
   if (!is.null(file_cells)) {
-    cli::cli_inform(c(" " = "Reading cells data from {.file {file_cells}}..."))
     cells <- vroom::vroom(file_cells, show_col_types = FALSE)
     # back-compatibility: older files used "EW" / "LW" for ew_lw
     if ("ew_lw" %in% names(cells)) {
       cells <- cells |>
         dplyr::mutate(ew_lw = tolower(.data$ew_lw))
     }
-    cli::cli_inform(c("v" = "{nrow(cells)} cells read from file"))
   }
 
+  phase <- "aligning and checking"
+  cli::cli_progress_update()
   QWAdata(cells = cells, rings = rings)
 }

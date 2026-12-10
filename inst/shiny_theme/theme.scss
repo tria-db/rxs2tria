@@ -1,0 +1,529 @@
+/* colour roles: aliases of the palette ramps defined in R/app_theme.R */
+$surface-mist: $prim-col-grad-3;  // sidebar, card headers
+$surface-deep: $prim-col-grad-1;  // headers on mist panels
+$action:       $secondary;        // berry: calls to action, checks, switches
+$action-deep:  $sec-col-grad-1;
+$signal:       $info;             // amber: open comments badge only
+$surface-tool: $prim-col-grad-2;  // bright: search-tool headers (metadata app)
+// $data-slate (flags table header) and $data-invalid (invalid cells) are set
+// in R/app_theme.R
+
+/* white accordion chevron, for headers on dark or bright fills */
+$chevron-white: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='white'%3e%3cpath fill-rule='evenodd' d='M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708z'/%3e%3c/svg%3e");
+
+/* focus: 2px ring with a 2px gap, coloured by the control's family.
+   Bootstrap components (inputs, selects, selectize, sliders) get the teal
+   ring from the focus variables set in R/app_theme.R. */
+$ring-structure: $primary;
+$ring-action:    $action;
+$ring-on-dark:   white;
+
+@mixin focus-ring($colour) {
+  outline: 0;
+  box-shadow: 0 0 0 2px $light, 0 0 0 4px $colour;
+}
+/* inset variant for controls that fill their container edge to edge */
+@mixin focus-ring-inset($colour) {
+  outline: 0;
+  box-shadow: inset 0 0 0 2px $colour;
+}
+
+/* default for links and anything else focusable */
+:focus-visible {
+  outline: 2px solid $ring-structure;
+  outline-offset: 2px;
+}
+
+/* buttons */
+/* pill shape + a little more presence */
+.btn {
+  border-radius: 50rem;
+  padding: 0.45rem 1.15rem;
+  font-weight: 500;
+  /* ring in each button variant's own colour */
+  --bs-btn-focus-box-shadow: 0 0 0 2px #{$light}, 0 0 0 4px rgb(var(--bs-btn-focus-shadow-rgb));
+}
+/* outline buttons invert to a solid fill on hover */
+@each $name, $colour in ("primary": $primary, "secondary": $secondary) {
+  .btn-outline-#{$name}:hover {
+    background-color: $colour;
+    border-color: $colour;
+    color: white;
+  }
+}
+.btn-secondary {
+  color: white;
+}
+/* unsaved changes: dot at the right end of the (pill) save button */
+.btn.has-unsaved {
+  position: relative;
+  &::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    right: 14px;
+    transform: translateY(-50%);
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background-color: white;
+  }
+}
+/* sidebar */
+.sidebar {
+  background-color: $surface-mist !important;
+  color: $dark !important;
+}
+/* sidebar title and content spacing; the tab-pane prefix outranks bslib's
+   sidebar rules, which load after the theme */
+.tab-pane .bslib-sidebar-layout {
+  .sidebar-title {
+    margin-bottom: 0;
+    padding-bottom: 10px;
+  }
+  > .sidebar > .sidebar-content {
+    padding-top: 1rem;
+  }
+}
+
+/* tabs with a sidebar layout: flush against the page edges, no gap below
+   the navbar */
+.tab-content > .tab-pane:has(> .bslib-sidebar-layout) {
+  margin-top: 0 !important;
+}
+.tab-content > .tab-pane > .bslib-sidebar-layout {
+  margin-left: calc(-1 * var(--bs-gutter-x, 1.5rem) / 2);
+  margin-right: calc(-1 * var(--bs-gutter-x, 1.5rem) / 2);
+  margin-bottom: 0 !important;
+  border: none !important;
+}
+
+/* flags tab: plot and table cards flush with the sidebar and each other,
+   square, like open accordion panels; bottom whitespace kept */
+.tab-pane[data-value="flags"] .bslib-sidebar-layout > .main {
+  padding-top: 0;
+  padding-left: 0;
+  padding-right: 0;
+  gap: 0;
+  > .card-workbench {
+    --bs-card-border-radius: 0;
+    --bs-card-inner-border-radius: 0;
+    margin-bottom: 0;
+    box-shadow: none;
+  }
+}
+
+/* navbar: brand and tab font */
+.navbar-brand {
+  font-size: 1.2rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+/* navbar tabs: the underline indicator is drawn by bslib
+   (navbar_options(underline = TRUE)). Bootstrap also gives nav-links a
+   border-radius, which curls the underline ends. Flatten it; the selector
+   matches Bootstrap's own `.navbar .navbar-nav .nav-link` specificity so this
+   override wins. */
+.navbar .navbar-nav {
+  .nav-link,
+  :where(ul.nav.navbar-nav > li) > a,
+  .nav-tabs > li > a,
+  .nav-pills > li > a {
+    font-size: 0.8rem;
+    border-radius: 0;
+  }
+  .nav-link:focus-visible {
+    @include focus-ring-inset($ring-on-dark);
+  }
+}
+.navbar-brand:focus-visible {
+  outline-color: $ring-on-dark;
+}
+
+/* reactable output */
+.reactable {
+  /* sortable header cells, expanders, pagination: reactable removes the
+     outline, so draw an inset ring (neighbouring cells would cover a gap) */
+  [tabindex]:focus-visible,
+  button:focus-visible {
+    outline: 0 !important;
+    box-shadow: inset 0 0 0 2px $ring-structure !important;
+  }
+}
+
+/* cards */
+.card {
+  border-width: 0;
+}
+/* workbench card: plot, flags table, comments; dark header so the panes
+   stand apart from the mist sidebar */
+.card-workbench {
+  --bs-card-bg: white;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+  > .card-header {
+    background-color: $surface-deep;
+    color: white;
+    padding: 0.35rem 0.6rem;
+    a:focus-visible {
+      outline-color: $ring-on-dark;
+    }
+  }
+}
+/* header layout: title and value left, comment centred, controls right */
+.bench-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.bench-comment {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 40%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.bench-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.bench-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+}
+.bench-label {
+  font-size: $font-size-sm;
+  margin-right: 0.15rem;
+}
+/* light outline buttons on the dark header; .btn raises the specificity
+   above the shiny preset's berry outline for .btn-default */
+.btn.btn-bench {
+  --bs-btn-bg: transparent;
+  --bs-btn-color: white;
+  --bs-btn-border-color: rgba(255, 255, 255, 0.45);
+  --bs-btn-hover-bg: rgba(255, 255, 255, 0.15);
+  --bs-btn-hover-color: white;
+  --bs-btn-hover-border-color: white;
+  --bs-btn-active-bg: rgba(255, 255, 255, 0.25);
+  --bs-btn-active-color: white;
+  --bs-btn-active-border-color: white;
+  --bs-btn-focus-box-shadow: 0 0 0 2px #{$surface-deep}, 0 0 0 4px white;
+  padding: 0.15rem 0.55rem;
+}
+
+/* flags table (handsontable); the widget CSS loads after the theme, so these
+   rules rely on !important or a more specific selector */
+.handsontable th {
+  background-color: $data-slate !important;
+  color: white !important;
+}
+/* flags table: column headers rotated to read bottom to top when the names
+   do not fit side by side (class and header height set in
+   www/js/hot_layout.js) */
+#flags-img_flags.hot-rotated .handsontable thead th {
+  vertical-align: bottom;
+  .relative {
+    padding: 4px 0;
+  }
+  .colHeader {
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    white-space: nowrap;
+  }
+}
+/* tbody outranks handsontable's own `.handsontable td.htInvalid !important` */
+.handsontable tbody td.htInvalid {
+  background-color: $data-invalid !important;
+}
+#flags-img_flags input.htCheckboxRendererInput[type='checkbox'] {
+  accent-color: red !important;
+}
+/* grey checkboxes in the first column after the row names (duplicate_ring) */
+#flags-img_flags .htCore tbody tr td:nth-child(2) input.htCheckboxRendererInput[type='checkbox'] {
+  accent-color: grey !important;
+}
+
+/* plot container: height can be dragged at its bottom-right corner */
+.plot-resizable {
+  resize: vertical;
+  overflow: hidden;
+  min-height: 250px;
+}
+
+/* help popover in the flags table card header: wider than the default */
+.popover-help {
+  --bs-popover-max-width: 420px;
+  --bs-popover-font-size: #{$font-size-sm};
+}
+
+/* comments tab badge once all comments are handled (open: bg-info, amber) */
+.badge-done {
+  background-color: $surface-mist;
+  color: $primary;
+}
+
+/* height of the filter wps input box */
+#flags-filt_wp ~ .selectize-control .selectize-input {
+  max-height: 100px;
+  overflow-y: auto;
+}
+
+/* custom hr with little padding */
+.hr-slim {
+  margin: 0.1rem 0;
+}
+
+/* shiny inputs */
+.form-control, .selectize-input, .form-control-shiny {
+  background-color: white !important;
+}
+/* the ring sits on the selectize wrapper, not its inner input */
+.selectize-input input:focus-visible {
+  outline: none;
+}
+/* long file names in single selects: the selected item on one line, cut with
+   an ellipsis; the options of the open list wrap (file names have no spaces) */
+.selectize-control.single .selectize-input > .item {
+  max-width: calc(100% - 1.5rem); // room for the caret
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.selectize-dropdown .option {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+/* long paths cut at the start (…/end/of/path), so the folder name stays
+   visible; the path itself in a <bdi dir="ltr"> */
+.path-start-ellipsis {
+  direction: rtl;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* shinyFiles save dialog: the Bootstrap 3 feedback icon has no place in
+   Bootstrap 5; the "Overwrite" button already flags an existing file */
+#filenameWarn {
+  display: none;
+}
+/* checkboxes, radio buttons and switches in the berry action colour;
+   ring on keyboard focus only */
+.shiny-input-container .checkbox input,
+.shiny-input-container .radio input,
+.form-check-input {
+  border-color: $action !important;
+  &:not(:checked) {
+    background-color: white !important;
+  }
+  &:checked {
+    background-color: $action !important;
+  }
+  &:focus {
+    box-shadow: none !important;
+  }
+  &:focus-visible {
+    outline: 0;
+    box-shadow: 0 0 0 2px $light, 0 0 0 4px $ring-action !important;
+  }
+}
+.form-switch .form-check-input:not(:checked) {
+  --bs-form-switch-bg: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3' fill='%23EA99AA'/%3e%3c/svg%3e");
+}
+
+/* footer */
+/* page is at least viewport height and the tab content grows to fill it,
+   so the footer sits at the bottom on short pages and after the content on
+   long pages */
+body.bslib-page-navbar {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+body.bslib-page-navbar > .container-fluid {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+body.bslib-page-navbar > .container-fluid > .tab-content {
+  flex: 1 0 auto;
+}
+/* Handsontable measures editor text in a span appended to body; keep it
+   from being stretched to the full width as a flex item */
+body.bslib-page-navbar > span {
+  align-self: flex-start;
+}
+.wsl-footer {
+  width: 100vw;
+  position: relative;
+  left: 50%;
+  right: 50%;
+  margin-left: -50vw;
+  margin-right: -50vw;
+  background: $primary;
+  color: white;
+  padding: 10px 30px;
+  box-shadow: 0 -2px 4px rgba(0,0,0,0.05);
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  img {
+    vertical-align: middle;
+    margin-right: 5px;
+  }
+  a {
+    color: white;
+    margin-left: 5px;
+    text-decoration: none;
+    &:focus-visible {
+      outline-color: $ring-on-dark;
+    }
+  }
+}
+
+/* metadata app ------------------------------------------------------------ */
+/* invalid cells: set as inline background by the handsontable renderers */
+:root {
+  --data-invalid: #{$data-invalid};
+}
+/* long words (emails, URLs) wrap in columns at their maximum width */
+.handsontable td {
+  overflow-wrap: break-word;
+}
+/* read-only cells; no !important, so the flags renderers' inline
+   backgrounds still win */
+.handsontable td.htDimmed {
+  background-color: $gray-100;
+}
+
+/* accordions: deep teal header when open, mist when closed */
+.accordion-button {
+  background-color: $surface-mist;
+}
+.accordion-button:not(.collapsed) {
+  background-color: $surface-deep !important;
+  color: white !important;
+}
+/* white body; white chevron on the open, deep teal header */
+.accordion {
+  --bs-accordion-bg: white;
+  --bs-accordion-btn-active-icon: #{$chevron-white};
+}
+
+/* search tools nested in the main accordion panels: bright header with
+   bold white text, white body framed in the same colour, flat mist cards */
+.accordion-tert {
+  --bs-accordion-border-color: #{$surface-tool};
+  --bs-accordion-btn-icon: #{$chevron-white};
+  --bs-accordion-btn-active-icon: #{$chevron-white};
+  .accordion-button,
+  .accordion-button:not(.collapsed) {
+    background-color: $surface-tool !important;
+    color: white !important;
+    font-weight: 700;
+  }
+}
+.card-tert {
+  --bs-card-bg: #{$surface-mist};
+  box-shadow: none;
+}
+
+/* row above an input table */
+.table-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  > .btn {
+    white-space: nowrap;
+  }
+}
+/* save button with the "Save as…" link below it (sidebar) */
+.save-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  > :last-child {
+    align-self: flex-start;
+  }
+}
+/* Previous / Next at the end of the sidebar; Next moves to its own line
+   rather than breaking the labels */
+.step-nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem;
+  > .btn {
+    white-space: nowrap;
+  }
+}
+
+/* text input with a small arrow button to its right (search fields) */
+.search-input-row {
+  display: flex;
+  gap: 4px;
+  align-items: flex-end;
+  > :first-child {
+    flex-grow: 1;
+  }
+}
+
+/* code style output */
+.code-output {
+  display: block;
+  padding: 9.5px;
+  margin: 0 0 10px;
+  margin-top: 10px;
+  line-height: 20px;
+  word-break: break-all;
+  word-wrap: break-word;
+  white-space: pre-wrap;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+  border-radius: 4px;
+  font-family: monospace;
+  background-color: $surface-mist !important;
+}
+
+/* note cards: deep teal header as the workbench cards; amber while
+   validation checks fail */
+.card-note {
+  --bs-card-bg: white;
+  .card-header,
+  .card-body {
+    padding: 8px;
+  }
+  > .card-header {
+    background-color: $surface-deep;
+    color: white;
+    &.has-issues {
+      background-color: $signal;
+      color: $dark;
+    }
+  }
+}
+
+/* list spacing */
+ol.custom-indent {
+  padding-left: 15px;
+  padding-bottom: 0;
+  margin-top: 0;
+  margin-bottom: 0;
+}
+.custom-indent li {
+  margin-bottom: 0;
+}
+
+/* shinyTree (jstree) selected node */
+.jstree-proton .jstree-clicked {
+  background: $primary !important;
+}
+
+/* DT result tables */
+.dataTables_wrapper .dataTable td,
+.dataTables_wrapper .dataTables_paginate .paginate_button {
+  padding: 2px !important;
+}

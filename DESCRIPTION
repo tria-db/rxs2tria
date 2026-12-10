@@ -1,6 +1,6 @@
 Package: rxs2tria
 Title: Preprocess ROXAS (AI) data for TRIA
-Version: 0.1.4
+Version: 0.1.5
 Authors@R: c(
     person("Mara", "Naegelin", , "mara.naegelin@wsl.ch", role = c("aut", "cre"),
            comment = c(ORCID = "0000-0002-0490-7510")),
@@ -19,7 +19,7 @@ Imports:
     collapse,
     data.table,
     dplR,
-    dplyr,
+    dplyr (>= 1.1.0),
     exifr,
     fs,
     glue,
@@ -35,20 +35,23 @@ Imports:
     vroom,
     zoo
 Suggests:
-    bslib,
+    bslib (>= 0.9.0),
     data.tree,
     DT,
+    htmltools,
     htmlwidgets,
-    httr,
+    httr2,
     knitr,
+    later,
     leaflet,
     plotly,
-    rcrossref, 
     reactable,
     rhandsontable,
     rmarkdown,
+    sass,
     sf,
     shiny,
+    shinyFiles,
     shinyjs,
     shinyTree,
     shinyvalidate,

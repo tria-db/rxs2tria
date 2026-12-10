@@ -21,8 +21,7 @@ dataset_ui <- function(id) {
       bslib::card(
         class = 'card-note',
         bslib::card_header(
-          class = 'bg-primary',
-          shiny::span(shiny::icon("exclamation", style = "color: white"),'Note')),
+          shiny::span(shiny::icon("exclamation"),'Note')),
         "The author numbers provided here will be used as
         the order of authorship. Hover over the table column headers to see a
         description of the expected input."
@@ -46,15 +45,15 @@ dataset_ui <- function(id) {
         class = 'card-note',
         bslib::card_header(
           id = ns('val_check_header'),
-          class = 'bg-primary',
-          shiny::span(shiny::icon("exclamation", style = "color: white"),'Validation check summary')),
+          shiny::span(shiny::icon("exclamation"),'Validation check summary')),
         shiny::uiOutput(ns('validation_check'))
       ),
 
       shiny::hr(),
-      bslib::layout_columns(
-        shiny::actionButton(ns('btn_prev'), 'Previous', icon = shiny::icon('angle-double-left')),
-        shiny::actionButton(ns('btn_next'), 'Next', icon = shiny::icon('angle-double-right'))
+      shiny::div(
+        class = "step-nav",
+        shiny::actionButton(ns('btn_prev'), 'Previous', icon = shiny::icon('angle-double-left'), class = "btn-outline-secondary"),
+        shiny::actionButton(ns('btn_next'), 'Next', icon = shiny::icon('angle-double-right'), class = "btn-outline-secondary")
       )
       # shiny::verbatimTextOutput(ns("testing")) # debug
     ),
@@ -113,9 +112,11 @@ dataset_ui <- function(id) {
             placeholder = "If applicable, acknowledge the contributions of specific colleagues, institutions, or agencies that aided these research efforts. Note that all authors and funding sources must be listed separately below."),
           shiny::conditionalPanel(
             condition = "input.ds_access == 'restricted'",
-            shiny::dateInput(ns("embargoed_until"),
+            # empty at start: value = NA works, but shiny:::dateYMD() warns
+            # that it cannot format NA
+            suppressWarnings(shiny::dateInput(ns("embargoed_until"),
                       "Select an embargo date",
-                      value = NA),
+                      value = NA)),
             shiny::span(shiny::tags$i("For embargoed datasets, only the metadata will be accessible via TRIA while the data remain restricted (\"All rights reserved\"). ",
                         "The selected license applies once you lift the embargo and the data become open access; leave it empty if not yet decided.")),
             ns=shiny::NS(id))
@@ -135,6 +136,7 @@ dataset_ui <- function(id) {
           #### ROR search tool
           bslib::accordion_panel(
             'Organizations search tool (ROR)',
+            icon = shiny::icon("magnifying-glass"),
             bslib::layout_columns(
               bslib::card(
                 class = "card-tert",
@@ -143,7 +145,7 @@ dataset_ui <- function(id) {
                                                             countries_info$combined)),
                             selectize = TRUE),
                 shiny::textInput(ns("ror_search_string"), "Enter search string"),
-                shiny::actionButton(ns("btn_ror_search"), "Search for ROR", class = "btn btn-info")
+                bslib::input_task_button(ns("btn_ror_search"), "Search for ROR", type = "outline-secondary")
               ),
               bslib::card(
                 class = "card-tert",
@@ -159,14 +161,15 @@ dataset_ui <- function(id) {
           #### ORCID search tool
           bslib::accordion_panel(
             'Authors search tool (ORCID)',
+            icon = shiny::icon("magnifying-glass"),
             bslib::layout_columns(
               bslib::card(
                 class = "card-tert",
                 shiny::textInput(ns("orcid_search_string"), "Enter search string", placeholder = "Search by name or ORCID..."),
-                shiny::actionButton(ns("btn_orcid_search"), "Run search", class = "btn btn-info"),
+                bslib::input_task_button(ns("btn_orcid_search"), "Run search", type = "outline-secondary"),
                 shiny::hr(),
                 shiny::span(shiny::tags$i("If you have already entered author names in the table below, click this button to search for their ORCIDs.")),
-                shiny::actionButton(ns("btn_orcid_tbl"), "Find ORCIDs for author table", class = "btn btn-info")
+                bslib::input_task_button(ns("btn_orcid_tbl"), "Find ORCIDs for author table", type = "outline-secondary")
               ),
               bslib::card(
                 class = "card-tert",
@@ -185,18 +188,11 @@ dataset_ui <- function(id) {
         shiny::hr(),
         shiny::h5('2. Author information'),
 
-        shiny::div(style="display: flex; justify-content: space-between; align-items: center;",
-            shiny::div(style="display: flex; gap: 10px;",
-                shiny::actionButton(ns("btn_add_author"), "Add author", style = "width: 130px",
-                             class = "btn btn-secondary", icon = shiny::icon('plus', lib = "glyphicon")),
-                shiny::actionButton(ns("btn_del_author"), "Delete author", style = "width: 130px",
-                             class = "btn btn-secondary", icon = shiny::icon('trash', lib = "glyphicon"))),
-
-            shiny::div(style = "margin-left: auto; margin-bottom: 0;",
-              shiny::div(
-                title = "Coming soon",
-                style = "pointer-events: none; opacity: 0.5;",
-                shiny::fileInput(ns('file_authors'), "Load author data from file", accept = ".csv")))
+        shiny::div(class = "table-toolbar",
+          shiny::actionButton(ns("btn_add_author"), "Add author",
+                       class = "btn-outline-secondary", icon = shiny::icon('plus', lib = "glyphicon")),
+          shiny::actionButton(ns("btn_del_author"), "Delete author",
+                       class = "btn-outline-secondary", icon = shiny::icon('trash', lib = "glyphicon"))
         ),
 
         shiny::br(),
@@ -209,18 +205,11 @@ dataset_ui <- function(id) {
         shiny::hr(),
         shiny::h5('3. Funding information'),
 
-        shiny::div(style="display: flex; justify-content: space-between; align-items: center;",
-          shiny::div(style="display: flex; gap: 10px;",
-             shiny::actionButton(ns("btn_add_fund"), "Add source", style = "width: 130px",
-                          class = "btn btn-secondary", icon = shiny::icon('plus', lib = "glyphicon")),
-             shiny::actionButton(ns("btn_del_fund"), "Delete source", style = "width: 130px",
-                          class = "btn btn-secondary", icon = shiny::icon('trash', lib = "glyphicon"))),
-
-            shiny::div(style = "margin-left: auto; margin-bottom: 0;",
-              shiny::div(
-                title = "Coming soon",
-                style = "pointer-events: none; opacity: 0.5;",
-                shiny::fileInput(ns('file_funding'), "Load funding data from file", accept = ".csv")))
+        shiny::div(class = "table-toolbar",
+          shiny::actionButton(ns("btn_add_fund"), "Add source",
+                       class = "btn-outline-secondary", icon = shiny::icon('plus', lib = "glyphicon")),
+          shiny::actionButton(ns("btn_del_fund"), "Delete source",
+                       class = "btn-outline-secondary", icon = shiny::icon('trash', lib = "glyphicon"))
         ),
 
         rhandsontable::rHandsontableOutput(ns("funding_table")),
@@ -241,6 +230,7 @@ dataset_ui <- function(id) {
           #### DOI search tool
           bslib::accordion_panel(
             'Related works search tool',
+            icon = shiny::icon("magnifying-glass"),
             bslib::layout_columns(
               bslib::card(
                 class = "card-tert",
@@ -249,14 +239,9 @@ dataset_ui <- function(id) {
                                    placeholder = "e.g., 10.3389/fpls.2016.00781"),
                   ns("btn_doi_search"), "Resolve DOI"),
                 search_input_row(
-                  shiny::textInput(ns("citation_string"), "Or enter citation search terms (*)", width = "100%",
-                                   placeholder = "e.g., von Arx, G Quantitative Wood Anatomy Guidelines 2016"),
-                  ns("btn_cr_search"), "Search Crossref"),
-                search_input_row(
                   shiny::textInput(ns("tria_id"), "Or enter QWA dataset ID", width = "100%",
                                    placeholder = "e.g., tria.0001"),
-                  ns("btn_tria_search"), "Look up dataset"),
-                shiny::p(shiny::tags$i("(*) querying the Crossref API might take a while."))
+                  ns("btn_tria_search"), "Look up dataset")
               ),
               bslib::card(
                 class = "card-tert",
@@ -271,18 +256,11 @@ dataset_ui <- function(id) {
         ),
         shiny::hr(),
 
-        shiny::div(style="display: flex; justify-content: space-between; align-items: center;",
-            shiny::div(style="display: flex; gap: 10px;",
-                shiny::actionButton(ns("btn_add_res"), "Add work", style = "width: 130px",
-                             class = "btn btn-secondary", icon = shiny::icon('plus', lib = "glyphicon")),
-                shiny::actionButton(ns("btn_del_res"), "Delete work", style = "width: 130px",
-                             class = "btn btn-secondary", icon = shiny::icon('trash', lib = "glyphicon"))),
-
-            shiny::div(style = "margin-left: auto; margin-bottom: 0;",
-              shiny::div(
-                title = "Coming soon",
-                style = "pointer-events: none; opacity: 0.5;",
-                shiny::fileInput(ns('file_relres'), "Load related works data from file", accept = ".csv")))
+        shiny::div(class = "table-toolbar",
+          shiny::actionButton(ns("btn_add_res"), "Add work",
+                       class = "btn-outline-secondary", icon = shiny::icon('plus', lib = "glyphicon")),
+          shiny::actionButton(ns("btn_del_res"), "Delete work",
+                       class = "btn-outline-secondary", icon = shiny::icon('trash', lib = "glyphicon"))
         ),
 
         rhandsontable::rHandsontableOutput(ns("relres_table"))

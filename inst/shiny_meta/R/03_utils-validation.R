@@ -197,7 +197,7 @@ collect_valcheck_df <- function(results){
 # or a "All checks passed" message if there are no issues.
 render_valcheck_ui <- function(df_validation){
   if (nrow(df_validation) == 0) {
-    return(shiny::tagList(shiny::strong("All checks passed", style = paste0('color: ', prim_col, ';'))))
+    return(shiny::tagList(shiny::strong("All checks passed", class = "text-primary")))
   }
   html_output <- df_validation |>
     dplyr::group_by(topic) |>

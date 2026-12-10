@@ -170,7 +170,8 @@ write_QWAprofile <- function(x, file, compress = FALSE, overwrite = TRUE) {
   if (compress && fs::path_ext(file) != "gz")
     file <- paste0(file, ".gz")
   checkmate::assert_path_for_output(file, overwrite = overwrite)
-  vroom::vroom_write(x, file, delim = ",", na = "")
+  check_qwa_file_name(file, "profile")
+  write_replace(file, \(f) vroom::vroom_write(x, f, delim = ",", na = ""))
   cli::cli_inform(c("v" = "QWAprofile written to {.file {file}}"))
   
   invisible(file)

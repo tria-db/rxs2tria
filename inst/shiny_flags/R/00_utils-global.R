@@ -1,21 +1,30 @@
-# GLOBAL OPTIONS -----------
-options(shiny.maxRequestSize = 100 * 1024^2)  # Set limit to 500 MB
+# SHARED HELPERS ------------------
+# R/app_helpers.R in the package
+safe_block <- rxs2tria:::safe_block
+other_has_data <- rxs2tria:::other_has_data
+track_app_session <- rxs2tria:::track_app_session
+observe_hot_edits <- rxs2tria:::observe_hot_edits
+input_warning_modal <- rxs2tria:::input_warning_modal
+close_modal <- rxs2tria:::close_modal
+quit_modal <- rxs2tria:::quit_modal
+other_window_modal <- rxs2tria:::other_window_modal
+folder_row <- rxs2tria:::folder_row
+folder_path_ui <- rxs2tria:::folder_path_ui
+
+# shared by all sessions (browser windows) of this app run
+app_state <- rxs2tria:::new_app_state()
 
 # COLORS ------------------
-# define color range
-prim_col <- "#006268"
-sec_col <- "#69004F"
-tert_col <- "#00206E"
-prim_col_grad <- c("#338585", "#66A3A3", "#99C2C2", "#CCE0E0", "#E6F0F0", "#F2F7F7")
-sec_col_grad <- c("#853270", "#A36794", "#C299B8", "#E0CCDB", "#F0E6ED", "#F7F2F6")
-tert_col_grad <- c("#324a85", "#6778a3", "#99a5c2", "#ccd2e0", "#e6e9f0", "#f2f4f7")
+# chrome palette and theme: R/app_theme.R in the package
+# here, only define what we need by name and what is specific to the flags app
+prim_col <- rxs2tria:::app_palette$prim_col
 
-# create palette for plots
-#base_palette <- RColorBrewer::brewer.pal(8, "Dark2")
-#base_palette <- scales::pal_hue()(9)
-#base_palette <- c("#338585", "#324a85","#853270")
+# data colours for plots and the flags table
+data_slate_grad <- rxs2tria:::app_palette$data_slate_grad
+
+# for the measuemerments plot we might need a lot of contrasting colors
+# -> create custom length palette for plots
 base_palette <- c("#1B9E77FF", "#D95F02FF", "#7570B3FF", "#E7298AFF", "#66A61EFF", "#338585", "#324a85","#853270", "#A6761DFF", "#666666FF")
-# dark2 with added lighter base colors
 
 # helper function to extend palette to desired length,
 # reordering for better contrast if desired
@@ -38,66 +47,23 @@ extend_palette <- function(palette, n, contrasting = TRUE) {
   full_palette
 }
 
-sample_depth_color <- tert_col
+sample_depth_color <- data_slate_grad[1]
 coverage_colorscale <- list(c(0, "#FED976"), c(1, prim_col))
+marker_in_plot_color <- "#e60000"
+marker_not_in_plot_color <- "#ff0099"
 
-default_bg_color <- tert_col_grad[4]
-hot_color_dupl <- prim_col_grad[3]
-hot_color_excl <- tert_col_grad[3]
-hot_color_iss1 <- tert_col_grad[4]
-hot_color_iss2 <- tert_col_grad[5]
+hot_header_color <- data_slate_grad[1]
+default_bg_color <- data_slate_grad[3]
+hot_color_dupl <- "#99C2C2"
+hot_color_excl <- data_slate_grad[2]
+hot_color_iss1 <- data_slate_grad[3]
+hot_color_iss2 <- data_slate_grad[4]
 
 sel_row_color <- "#ed4c4c"
-chosen_dupl_color <- prim_col_grad[2]
-warn_inv_color <- 'pink'
+chosen_dupl_color <- "#66A3A3"
+warn_inv_color <- rxs2tria:::app_palette$data_invalid
 
-# BSLIB THEME ------------------
-# helper function to create the theme
-add_gradient_vars <- function(theme, prefix, gradient) {
-  vars <- stats::setNames(
-    as.list(gradient),
-    paste0(prefix, "-", seq_along(gradient))
-  )
-
-  # Build the full argument list: theme first, then the variables
-  args <- c(list(theme), vars)
-  do.call(bslib::bs_add_variables, args)
-}
-create_theme <- function(
-  prim_col, sec_col, tert_col,
-  prim_col_grad, sec_col_grad, tert_col_grad
-) {
-  theme <- bslib::bs_theme(
-    version = 5,
-    primary   = prim_col,
-    secondary = sec_col,
-    info      = tert_col,
-    font_scale = 0.8,
-    preset = "zephyr"
-  ) |>
-  bslib::bs_add_variables(
-    "body-bg"         = prim_col_grad[5],
-    "focus-ring-color" = sec_col_grad[4]
-  ) |>
-  add_gradient_vars("prim-col-grad", prim_col_grad) |>
-  add_gradient_vars("sec-col-grad", sec_col_grad) |>
-  add_gradient_vars("tert-col-grad", tert_col_grad) |>
-  bslib::bs_add_rules(
-    list(
-      sass::sass_file("www/css/custom-theme.scss")   # ← the big CSS block lives here
-    )
-  )
-
-  theme
-}
-
-theme <- create_theme(
-  prim_col, sec_col, tert_col,
-  prim_col_grad, sec_col_grad, tert_col_grad
-)
-
-
-# GLOBAL VARS ------------
+# GLOBAL VARS ------------------
 discrete_features <- c(
   "Blue ring" = "blue_ring",
   "Frost ring" = "frost_ring",
@@ -136,8 +102,60 @@ other_issues <- c(
   "Other issues" = "other_disqual"
 )
 
+# flag column groups in the columns modal
+flag_col_groups <- list(
+  sel_cols_issues = list(label = "Compromising issues",
+                         choices = c(disqual_issues, technical_issues, other_issues)),
+  sel_cols_features = list(label = "Discrete features", choices = discrete_features)
+)
+
 all_flags <- unname(c(discrete_features, disqual_issues,
                       technical_issues, other_issues))
+
+# image files to open: labels, types per roxas version (fallback order),
+# filename patterns after org_img_name (cf. resource_types.csv);
+# "original" is $fname_image
+image_types <- c(
+  annotated = "Annotated", annotated_twin = "Annotated twin",
+  annotated_cells = "Annotated cells", original = "Original"
+)
+image_types_rv <- list(
+  roxas = c("annotated", "annotated_twin", "annotated_cells", "original"),
+  roxas_ai = c("annotated", "original")
+)
+image_type_patterns <- c(
+  annotated = "_annotated\\.(jpe?g|png)$",
+  annotated_twin = "_annotated_twin\\.jpe?g$",
+  annotated_cells = "_annotated_cells\\.jpe?g$"
+)
+
+# GENERAL HELPERS ------------------
+# first existing image file of the given types, in order;
+# returns list(file, type) or NULL
+find_image_file <- function(base_path, org_img_name, image_path, types) {
+  name_esc <- stringr::str_escape(org_img_name)
+  for (type in types) {
+    file <- if (type == "original") {
+      image_path[!is.na(image_path) & file.exists(image_path)]
+    } else {
+      list.files(base_path, full.names = TRUE, ignore.case = TRUE,
+                 pattern = paste0("^", name_esc, image_type_patterns[[type]]))
+    }
+    if (length(file) > 0) return(list(file = file[1], type = type))
+  }
+  NULL
+}
+
+# number of rings flagged TRUE per flag column; columns not in df count as 0
+count_flagged <- function(df, flags = all_flags) {
+  present <- intersect(flags, names(df))
+  n <- stats::setNames(integer(length(flags)), flags)
+  n[present] <- vapply(df[present], \(x) sum(x, na.rm = TRUE), integer(1))
+  n
+}
+
+# automatic ring flags, set by rxs2tria::complete_QWAdata()
+auto_flags <- rxs2tria:::schema_cols("rings", "flag")
 
 input_specs <- list(
   prf_data = list(
@@ -147,23 +165,15 @@ input_specs <- list(
   ),
   rings_data = list(
     req_cols = c(woodpiece_label = "c", slide_label = "c", image_label = "c",
-                 year = "i", incomplete_ring = "l", missing_ring = "l",
-                 duplicate_ring = "l", exclude_dupl = "l", exclude_issues = "l"),
+                 year = "i", setNames(rep("l", length(auto_flags)), auto_flags)),
     opt_cols = c(
       # any of the quality flag columns (e.g. if data was previously edited in app)
       setNames(rep("l", length(all_flags)), all_flags),
       affected_tissue = "c", comment = "c")
     # plus any numeric columns to considered as measurements -> see below
-  ),
-  rxsmeta_data = list(
-    req_cols = c(image_label = "c"),
-    opt_cols = c(woodpiece_label = "c",
-                 species_code = "c", site_label = "c", img_comment = "c", comment_handled = "l",
-                 fname_image = "c", fname_annotated = "c", fname_annotated_twin = "c")
   )
 )
 
-# GENERAL HELPERS ------------------
 label_with_tt <- function(label_text, tooltip_text,
                            icon_name = "info-circle", icon_lib = "font-awesome",
                            tooltip_title = NULL){
@@ -177,58 +187,19 @@ label_with_tt <- function(label_text, tooltip_text,
   )
 }
 
-# wrapper for an error message
-show_error_modal <- function(title, message) {
-  if (shiny::isRunning()) {
-    shiny::showModal(shiny::modalDialog(
-      title = title,
-      message,
-      easyClose = TRUE,
-      footer = NULL
-    ))
-  } else {
-    message(sprintf("[ERROR] %s: %s", title, message))
-  }
-}
-
-# wrapper for a warning notification
-show_warning_notification <- function(message) {
-  if (shiny::isRunning()) {
-    shiny::showNotification(message, type = "warning")
-  } else {
-    message(sprintf("[WARNING] %s", message))
-  }
-}
-
-# Safely try to run a given expression without crashing the app
-# run the expr in the given block
-# and catch errors and warnings, showing them in a modal dialog or notification
-# in case of a warning, the rest of the block is still executed
-# in case of an error, the block is exited, returning NULL, and the error is shown in a modal dialog
-# if propagate_err = FALSE, the parent context will not receive an error and execution continues with the NULL return from the current block
-# modal dialog is shown only if the error is not already a modal_shown class, so only for the lowest level
-safe_block <- function(expr,
-                       err_title = "Error", err_message = "An error occurred:",
-                       propagate_err = TRUE,
-                       warn_message = "A warning occurred:") {
-  tryCatch(
-    withCallingHandlers(
-      expr,
-      warning = function(w) {
-        show_warning_notification(paste(warn_message, w$message))
-        rlang::cnd_muffle(w) # muffle warnings so they don't propagate up
-      }
+# small button for the workbench card headers (see .btn-bench in
+# inst/shiny_theme/theme.scss), icon-only unless a label is given; the tooltip also
+# serves as accessible name
+bench_button <- function(id, icon, tooltip, label = NULL) {
+  bslib::tooltip(
+    shiny::actionButton(
+      id, label,
+      icon = shiny::icon(icon),
+      class = "btn-sm btn-bench",
+      `aria-label` = tooltip
     ),
-    error = function(e) {
-      if (!inherits(e, "modal_shown")) {
-        show_error_modal(err_title, paste(err_message, e$message))
-        e <- structure(e, class = c("modal_shown", class(e)))
-      }
-      if (propagate_err) {
-        stop(e)  # re-throw error in parent context
-      }
-      return(NULL)
-    }
+    tooltip,
+    placement = "bottom" # not beside, where it would cover the next button
   )
 }
 

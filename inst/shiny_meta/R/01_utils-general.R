@@ -15,13 +15,24 @@ tab_general <- '2: General'
 tab_site <- '3: Samples'
 tab_summary <- '4: Summary'
 
-# define color range
-prim_col <- "#006268"
-sec_col <- "#69004F"
-tert_col <- "#00206E"
-prim_col_grad <- c("#338585", "#66A3A3", "#99C2C2", "#CCE0E0", "#E6F0F0", "#F2F7F7")
-sec_col_grad <- c("#853270", "#A36794", "#C299B8", "#E0CCDB", "#F0E6ED", "#F7F2F6")
-tert_col_grad <- c("#324a85", "#6778a3", "#99a5c2", "#ccd2e0", "#e6e9f0", "#f2f4f7")
+# chrome palette and theme: R/app_theme.R in the package (see DESIGN.md)
+prim_col <- rxs2tria:::app_palette$prim_col
+
+# SHARED HELPERS ---------------------------------------------------------------
+# R/app_helpers.R in the package
+safe_block <- rxs2tria:::safe_block
+other_has_data <- rxs2tria:::other_has_data
+track_app_session <- rxs2tria:::track_app_session
+observe_hot_edits <- rxs2tria:::observe_hot_edits
+other_window_modal <- rxs2tria:::other_window_modal
+input_warning_modal <- rxs2tria:::input_warning_modal
+close_modal <- rxs2tria:::close_modal
+quit_modal <- rxs2tria:::quit_modal
+file_row <- rxs2tria:::file_row
+folder_path_ui <- rxs2tria:::folder_path_ui
+
+# shared by all sessions (browser windows) of this app run
+app_state <- rxs2tria:::new_app_state()
 
 # params for dynamic ht heights
 # TODO: maybe better use something like this (but need to have additional space after for dropdown overflows):
@@ -48,14 +59,6 @@ input_field_names <- c(
   woodpieces = 'Woodpieces',
   slides = 'Slides')
 
-# GLOBAL OPTIONS ---------------------------------------------------------------
-# whether app should be run in example mode or not
-# can be set via launch_metadata_app(example_run = ...), or directly
-# via options(rxs2tria.shinymeta.example_run = ...) if running on server
-#example_run <- getOption("rxs2tria.shinymeta.example_run", TRUE)
-server_run <- getOption("rxs2tria.shinymeta.server_run", FALSE)
-
-
 # UTILS -------------------------------------------------------------------------
 and_collapse <- function(x, oxford_comma = FALSE) {
   n <- length(x)
@@ -72,7 +75,7 @@ and_collapse <- function(x, oxford_comma = FALSE) {
 # COUNTRIES
 # read the list of country codes and names
 get_countries_info <- function(){
-  file_path <- system.file("extdata", "country_ISO3166-1-alpha-2_20250513.csv", package = "rxs2tria")
+  file_path <- system.file("extdata", "country_ISO3166-1-alpha-2.csv", package = "rxs2tria")
   df_countries <- read.csv(file_path, stringsAsFactors = FALSE, na.strings=c(""))
   return(df_countries)
 }
@@ -96,7 +99,7 @@ country_from_coords <- function(lng, lat, countries_sf){
 
 # SPECIES
 get_species_info <- function(){
-  file_path <- system.file("extdata", "species_ITRDB_codes_20250701.csv", package = "rxs2tria")
+  file_path <- system.file("extdata", "species_ITRDB_codes.csv", package = "rxs2tria")
   df_species <- vroom::vroom(file_path, show_col_types = FALSE) |>
     dplyr::select(species_name, itrdb_species_code, phylogenetic_group, leaf_habit, tree_ring_structure)
   return(df_species)
@@ -154,79 +157,32 @@ full_schema <- get_shiny_schema()
 
 
 # SHINY STUF -------------------------------------------------------------------
-#' Show modal dialog to select input source
-#' @param ns Namespace function for the module.
-show_input_modal <- function(ns){
-  shiny::showModal(
-    shiny::modalDialog(
-      title = "Select input source",
-      shiny::tagList(
-        shiny::radioButtons(
-          ns("load_type"), "Choose input option:",
-          choices = c(
-            "From local R environment" = "env",
-            "From file" = "file",
-            "Load example data" = "example")
-        ),
-        shiny::hr(),
-        shiny::uiOutput(ns("load_details_ui"))
+# create the modal for input source selection; with launch data (cf.
+# launch_metadata_app()), its option comes first
+input_source_modal <- function(ns, launch_input = NULL) {
+  shiny::modalDialog(
+    title = "Select input source",
+    shiny::tagList(
+      shiny::tags$p(shiny::icon("circle-info"), shiny::tags$em(
+        "Only one window of the app can hold data. To work in the browser instead
+         of the viewer, open a browser window of the app and load the data there."
+      )),
+      shiny::radioButtons(
+        ns("load_type"),
+        label = NULL,
+        choices = c(
+          if (!is.null(launch_input)) c("Load data passed from R session" = "launch"),
+          "Load data from file" = "file",
+          "Load example data" = "example")
       ),
-      footer = shiny::tagList(
-        shiny::modalButton("Cancel"),
-        shiny::actionButton(ns("confirm_input"), "Proceed")
-      )
+      shiny::hr(),
+      shiny::uiOutput(ns("load_details_ui"))
+    ),
+    footer = shiny::tagList(
+      shiny::modalButton("Cancel"),
+      shiny::actionButton(ns("confirm_input"), "Proceed", class = "btn-secondary")
     )
   )
-}
-
-# ERRORS and WARNINGS ------------------------------
-# wrapper for an error message
-show_error_modal <- function(title, message) {
-  if (shiny::isRunning()) {
-    shiny::showModal(modalDialog(
-      title = title,
-      cli::ansi_strip(message),
-      easyClose = TRUE,
-      footer = NULL
-    ))
-  } else {
-    message(sprintf("[ERROR] %s: %s", title, message))
-  }
-}
-
-# wrapper for a warning notification
-show_warning_notification <- function(message) {
-  if (shiny::isRunning()) {
-    shiny::showNotification(cli::ansi_strip(message), type = "warning")
-  } else {
-    message(sprintf("[WARNING] %s", message))
-  }
-}
-
-show_ht_import_modal <- function(ns, confirm_id){
-  shiny::showModal(modalDialog(
-    title = "Confirm Import",
-    tagList(
-      span("Importing data will overwrite any changes already made in the current table.
-            Are you sure you wish to continue?"),
-      br(),
-      checkboxInput(
-        ns("col_names"),
-        label = "Does the input data have column names?",
-        value = TRUE
-      ),
-      numericInput(
-        ns("skip"),
-        label = "How many rows should be skipped (if any)?",
-        value = 0,
-        min = 0
-      ),
-    ),
-    footer = tagList(
-      actionButton(ns(confirm_id), "Import data"),
-      modalButton("Cancel")
-    )
-  ))
 }
 
 # Wrapper around rxs2tria::complete_QWAmetadata() that muffles the
@@ -246,37 +202,6 @@ complete_QWAmetadata_quiet <- function(x) {
   )
 }
 
-# Safely try to run a given expression without crashing the app
-# run the expr in the given block
-# and catch errors and warnings, showing them in a modal dialog or notification
-# in case of a warning, the rest of the block is still executed
-# in case of an error, the block is exited, returning NULL, and the error is shown in a modal dialog
-# if propagate_err = FALSE, the parent context will not receive an error and execution continues with the NULL return from the current block
-# modal dialog is shown only if the error is not already a modal_shown class, so only for the lowest level
-safe_block <- function(expr,
-                       err_title = "Error", err_message = "An error occurred:",
-                       propagate_err = TRUE,
-                       warn_message = "A warning occurred:") {
-  tryCatch(
-    withCallingHandlers(
-      expr,
-      warning = function(w) {
-        show_warning_notification(paste(warn_message, w$message))
-        rlang::cnd_muffle(w) # muffle warnings so they don't propagate up
-      }
-    ),
-    error = function(e) {
-      if (!inherits(e, "modal_shown")) {
-        show_error_modal(err_title, paste(err_message, e$message))
-        e <- structure(e, class = c("modal_shown", class(e)))
-      }
-      if (propagate_err) {
-        stop(e)  # re-throw error in parent context
-      }
-      return(NULL)
-    }
-  )
-}
 
 
 
@@ -312,9 +237,10 @@ convert_ds_name_filename <- function(ds_name, max_length = 32) {
 # text input with a small arrow button to its right (e.g. for search fields)
 search_input_row <- function(text_input, btn_id, btn_title) {
   shiny::div(
-    style = "display: flex; gap: 4px; align-items: flex-end;",
-    shiny::div(style = "flex-grow: 1;", text_input),
-    shiny::actionButton(btn_id, NULL, icon = shiny::icon("arrow-right"),
-                        class = "btn btn-info btn-sm mb-3", title = btn_title)
+    class = "search-input-row",
+    text_input,
+    bslib::input_task_button(btn_id, NULL, icon = shiny::icon("arrow-right"),
+                             label_busy = NULL, type = "outline-secondary",
+                             class = "btn-sm mb-3", title = btn_title)
   )
 }

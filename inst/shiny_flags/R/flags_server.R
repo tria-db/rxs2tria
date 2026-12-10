@@ -13,7 +13,7 @@ flags_server <- function(id, main_session, comments_out) {
     # reactive containers for rings data
     # NOTE: rings_data_org is the basis for the plot, rings_data_edited tracks
     # edits of the flag inputs for selected rings. edits are then propagated back
-    # to rings_data_org when the save / update btn is clicked
+    # to rings_data_org when the update btn ("Update excluded in plot") is clicked
     rings_data_org <- shiny::reactiveVal(NULL)
     rings_data_edited <- shiny::reactiveVal(NULL)
 
@@ -34,49 +34,111 @@ flags_server <- function(id, main_session, comments_out) {
     shift_image <- shiny::reactiveVal(NULL)
 
     # reactive containers for table settings and data
+    # default: automatic flags plus a few common issues and features
     sel_hot_cols <- shiny::reactiveVal(list(
-      disqual = disqual_issues,
-      techn = technical_issues,
-      other = other_issues,
-      discrete = discrete_features
+      disqual = disqual_issues[disqual_issues %in% c(auto_flags, "compression_wood")],
+      techn = technical_issues[technical_issues %in% c("cracks", "out_of_focus")],
+      other = other_issues[0],
+      discrete = discrete_features[discrete_features %in% c("blue_ring", "frost_ring")]
     ))
     excl_flags <- shiny::reactiveVal(NULL)
     current_hot_image <- shiny::reactiveVal(NULL)
 
-    # reactive containers for saving edited rings data
+    # reactive container for image settings (cf. img_settings_modal)
+    img_settings <- shiny::reactiveValues(auto_open = FALSE, pref = "annotated")
+
+    # reactive containers for saving the edited data: paths of the rings and
+    # meta confirmed in the save modal (for later quick saves), save folder and
+    # dataset name of the save modal
     save_settings <- shiny::reactiveValues(
       not_set = TRUE,
-      save_to = NULL,
-      filepath = NULL,
-      varname = NULL,
-      save_imgs_to = NULL,
-      filepath_rxsmeta = NULL,
-      varname_rxsmeta = NULL,
+      paths = NULL
     )
+    save_dir <- shiny::reactiveVal(NULL)
+    save_ds <- shiny::reactiveVal("")
+    # user edits since load or last save (meta_unsaved: comment_handled since
+    # the last save of the images metadata), and time and file of the last save
+    unsaved <- shiny::reactiveVal(FALSE)
+    meta_unsaved <- shiny::reactiveVal(FALSE)
+    last_saved <- shiny::reactiveVal(NULL)
+    # close the app after the save as modal (cf. "Save and close")
+    close_after_save <- shiny::reactiveVal(FALSE)
 
     # reactive container holding the rwl built for the export modal (frozen
     # at the moment the export button is clicked)
     pending_rwl_export <- shiny::reactiveVal(NULL)
 
     # LOAD INPUT DATA ----------------------------------------------------------
+    # only one window of the app may hold data (cf. app_state, other_has_data())
+
+    # data passed to launch_flags_app() (NULL if none), an option of the
+    # input modal
+    launch_input <- shiny::getShinyOption("flags_input")
+    launch_call <- shiny::getShinyOption("flags_call")
+
+    # source objects of the loaded data, kept unchanged for saving
+    src <- shiny::reactiveVal(NULL)
+
+    # load the source objects (cf. read_input_files()) into the app
+    load_src <- function(s, err_title = "Error loading data") {
+      safe_block({
+        res <- prepare_input(s)
+        validate_input_dfs(res$prf_data, res$rings_data)
+        res$rxsmeta_data <- validate_rxsmeta_df(res$rxsmeta_data, res$rings_data)
+
+        input_data$prf_data <- res$prf_data
+        input_data$rings_data <- res$rings_data
+        input_data$rxsmeta_data <- res$rxsmeta_data
+        src(s)
+        save_dir(s$dir)
+        save_ds(prefill_ds_name(s))
+        save_settings$paths <- NULL
+        meta_unsaved(FALSE)
+        app_state$data_session <- main_session$token
+        # new data: clear the selection and zoom of the previous data
+        sel_marker(NULL)
+        sel_image(NULL)
+        crn_x_axes(NULL)
+        shiny::removeModal()
+      },
+      err_title = err_title,
+      err_message = "There was an error reading the provided input data:\n",
+      propagate_err = FALSE
+      )
+    }
+
+    # show the input modal; the counter re-checks its Proceed button
+    input_modal_shown <- shiny::reactiveVal(0)
+    show_input_modal <- function() {
+      shiny::showModal(input_source_modal(ns, launch_input))
+      input_modal_shown(shiny::isolate(input_modal_shown()) + 1)
+    }
+
+    # input modal on start (and page reload), unless another window holds data
+    shiny::observeEvent(TRUE, once = TRUE, {
+      if (other_has_data(app_state, main_session)) {
+        shiny::showModal(other_window_modal("load"))
+      } else {
+        show_input_modal()
+      }
+    })
+
     # open input modal when button open_input_modal is clicked
     shiny::observe({
-      # warn before overwriting existing data
-      no_existing_inputs <- all(
-        is.null(input_data$prf_data),
-        is.null(input_data$rings_data),
-        is.null(input_data$rxsmeta_data))
-      if (!no_existing_inputs) {
+      if (other_has_data(app_state, main_session)) {
+        shiny::showModal(other_window_modal("load"))
+      # warn before discarding unsaved edits
+      } else if (unsaved()) {
         shiny::showModal(input_warning_modal(ns))
       } else {
-        shiny::showModal(input_source_modal(ns))
+        show_input_modal()
       }
     }) |> shiny::bindEvent(input$open_input_modal)
 
     # show input source modal after overwrite confirmed
     shiny::observe({
       shiny::removeModal()
-      shiny::showModal(input_source_modal(ns))
+      show_input_modal()
     }) |> shiny::bindEvent(input$confirm_overwrite) # cf. input_warning_modal
 
     # dynamic ui to provide input data details (cf. input_source_modal)
@@ -84,54 +146,150 @@ flags_server <- function(id, main_session, comments_out) {
       shiny::req(input$load_type)
 
       switch(input$load_type,
-        "env" = build_env_inputs(ns),
-        "csv" = build_csv_inputs(ns),
+        "launch" = build_launch_info(launch_call),
+        "folder" = build_folder_inputs(ns),
         "example" = build_example_inputs(ns)
       )
     })
 
-    # when inputs are confirmed, load data
-    shiny::observe({
-      safe_block({
-        res <- switch(input$load_type,
-          "env" = load_data_env(
-            name_prf = input$name_prf,
-            name_rings = input$name_rings,
-            name_rxsmeta = input$name_rxsmeta
-          ),
-          "csv" = load_data_csv(
-            path_prf = input$file_prf$datapath,
-            path_rings = input$file_rings$datapath,
-            path_rxsmeta = input$file_rxsmeta$datapath,
-            name_rxsmeta = input$file_rxsmeta$name
-          ),
-          "example" = {
-            # TODO: add example files to extdata
-            # path_prf <- system.file("extdata", "example_input",
-            #                         "prf_data.csv", package = "rxs2tria")
-            path_rings <- system.file("extdata", "TRIA_example_QWArings.csv.gz",
-                                      package = "rxs2tria")
-            # path_rxsmeta <- system.file("extdata", "example_input",
-            #                             "rxsmeta_data.csv", package = "rxs2tria")
-            load_data_csv(path_prf = NULL, path_rings, path_rxsmeta = NULL)
-          }
-        )
-        
-        validate_input_dfs(res$prf_data, res$rings_data)
-        res$rxsmeta_data <- validate_rxsmeta_df(res$rxsmeta_data, res$rings_data)
+    # folder choice of the input modal (cf. build_folder_inputs())
+    folder_roots <- c(
+      "Working directory" = shiny::getShinyOption("launch_wd", default = getwd()),
+      Home = fs::path_home(),
+      shinyFiles::getVolumes()()
+    )
+    shinyFiles::shinyDirChoose(input, "folder", roots = folder_roots, session = session,
+                               allowDirCreate = FALSE)
+    # chosen folder and its rxs2tria files, NULL until a folder is chosen
+    sel_folder <- shiny::reactive({
+      if (!is.list(input$folder)) return(NULL)
+      path <- shinyFiles::parseDirPath(folder_roots, input$folder)
+      if (length(path) == 1) path
+    })
+    output$folder_path <- shiny::renderUI(folder_path_ui(sel_folder()))
 
-        input_data$prf_data <- res$prf_data
-        input_data$rings_data <- res$rings_data
-        input_data$rxsmeta_data <- res$rxsmeta_data
-        shiny::removeModal()
+    folder_files <- shiny::reactive({
+      if (!is.null(sel_folder())) rxs2tria:::find_qwa_files(sel_folder())
+    })
+    # other csv and json files of the folder, to choose files of other names
+    folder_other <- shiny::reactive({
+      if (is.null(sel_folder())) return(character(0))
+      files <- fs::dir_ls(fs::path_abs(sel_folder()), type = "file",
+                          regexp = "\\.(csv|json)(\\.gz)?$")
+      setdiff(as.character(files), folder_files()$file)
+    })
+
+    # one dropdown per file type, the QWA files of the type (preselected, cf.
+    # preselect_files()) and the other files of the folder
+    output$folder_files_ui <- shiny::renderUI({
+      shiny::req(sel_folder())
+      qwa_files <- folder_files()
+      other <- folder_other()
+      if (nrow(qwa_files) == 0 && length(other) == 0) {
+        return(shiny::tags$p(
+          class = "text-danger small",
+          shiny::icon("triangle-exclamation"),
+          "No csv or json files in this folder."
+        ))
+      }
+      has_rings <- any(qwa_files$type == "rings")
+      pre <- preselect_files(qwa_files)
+      # "none" is no file (cf. folder_choice()); selectize treats "" as no
+      # selection and shows the first option instead
+      file_choices <- function(types, other_ext, none = TRUE) {
+        files <- qwa_files$file[qwa_files$type %in% types]
+        other <- other[grepl(other_ext, other, ignore.case = TRUE)]
+        groups <- list(
+          "QWA files" = as.list(stats::setNames(files, fs::path_file(files))),
+          "Other files in this folder" = as.list(stats::setNames(other, fs::path_file(other)))
+        )
+        c(if (none) list("None" = "none"), purrr::compact(groups))
+      }
+      csv <- "\\.csv(\\.gz)?$"
+      csv_json <- "\\.(csv|json)(\\.gz)?$"
+      shiny::tagList(
+        if (!has_rings) {
+          shiny::tags$p(
+            class = "text-danger small",
+            shiny::icon("triangle-exclamation"),
+            "No rings file (..._QWArings.csv(.gz)) in this folder, choose the
+             rings file among the other files."
+          )
+        },
+        shiny::selectInput(ns("folder_rings"), "Rings",
+                           choices = file_choices("rings", csv, none = !has_rings),
+                           selected = if (has_rings) pre$rings else "none"),
+        shiny::selectInput(ns("folder_meta"), "Images metadata (QWAmetadata or QWAimages)",
+                           choices = file_choices(c("metadata", "images"), csv_json),
+                           selected = if (is.na(pre$meta)) "none" else pre$meta),
+        shiny::selectInput(ns("folder_prf"), "Sector profile",
+                           choices = file_choices("profile", csv),
+                           selected = if (is.na(pre$profile)) "none" else pre$profile)
+      )
+    })
+
+    # changing the rings file selects the metadata and profile of its prefix,
+    # if there are any (else the selection is kept)
+    shiny::observe({
+      files <- folder_files()
+      shiny::req(files)
+      key <- files$prefix[files$file == input$folder_rings]
+      pre <- preselect_files(files, key = dplyr::coalesce(key, ""))
+      if (!is.na(pre$meta)) shiny::updateSelectInput(session, "folder_meta", selected = pre$meta)
+      if (!is.na(pre$profile)) shiny::updateSelectInput(session, "folder_prf", selected = pre$profile)
+    }) |> shiny::bindEvent(input$folder_rings)
+
+    # files of the current folder chosen in a dropdown (removed dropdowns keep
+    # their last values)
+    folder_choice <- function(id) {
+      intersect(input[[id]], c(folder_files()$file, folder_other()))
+    }
+
+    # Proceed only with a valid choice: for files, a rings file of the chosen
+    # folder (re-checked whenever the modal opens, cf. show_input_modal())
+    shiny::observe({
+      input_modal_shown()
+      ok <- !identical(input$load_type, "folder") ||
+        (!is.null(sel_folder()) && shiny::isTruthy(folder_choice("folder_rings")))
+      shinyjs::toggleState("confirm_input", condition = ok)
+    })
+
+    # when inputs are confirmed, load data (unless another window loaded data
+    # while the input modal was open)
+    shiny::observe({
+      if (other_has_data(app_state, main_session)) {
+        shiny::showModal(other_window_modal("load"))
+        return()
+      }
+      # dir: default folder to save to; files: loaded files (none for the
+      # example, never overwritten)
+      launch_wd <- shiny::getShinyOption("launch_wd", default = getwd())
+      s <- safe_block({
+        switch(input$load_type,
+          "launch" = c(launch_input, list(
+            dir = shiny::getShinyOption("launch_dir") %||% launch_wd
+          )),
+          "folder" = c(read_input_files(
+            path_rings = folder_choice("folder_rings"),
+            path_meta = folder_choice("folder_meta"),
+            path_prf = folder_choice("folder_prf")
+          ), list(dir = sel_folder())),
+          "example" = c(read_input_files(
+            path_rings = system.file("extdata", "TRIA_example_QWArings.csv.gz",
+                                     package = "rxs2tria"),
+            path_meta = system.file("extdata", "TRIA_example_QWAmetadata.json",
+                                    package = "rxs2tria")
+          )[c("data", "meta", "profile")], list(dir = launch_wd))
+        )
       },
       err_title = glue::glue("Error loading data from {input$load_type}"),
       err_message = "There was an error reading the provided input data:\n",
       propagate_err = FALSE
       )
+      if (!is.null(s)) load_src(s, glue::glue("Error loading data from {input$load_type}"))
     }) |> shiny::bindEvent(input$confirm_input)
 
-    # initialize rings_data_org with input rings data
+    # initialize rings_data_org and its editable copy with input rings data
     shiny::observe({
       df_rings <- input_data$rings_data |>
         init_flag_columns(all_flags) |>
@@ -144,12 +302,20 @@ flags_server <- function(id, main_session, comments_out) {
         arrange_rings()
 
       rings_data_org(df_rings)
-    }) |> shiny::bindEvent(input_data$rings_data)
+      rings_data_edited(df_rings)
 
-    # initialize editable copy of rings_data_org
-    shiny::observe({
-      rings_data_edited(rings_data_org())
-    }) |> shiny::bindEvent(rings_data_org())
+      # new data: nothing unsaved yet, the first save asks for the paths again
+      unsaved(FALSE)
+      last_saved(NULL)
+      save_settings$not_set <- TRUE
+
+      # also show the flag columns with values in the loaded data
+      flagged <- names(which(count_flagged(df_rings) > 0))
+      sel <- sel_hot_cols()
+      groups <- list(disqual = disqual_issues, techn = technical_issues,
+                     other = other_issues, discrete = discrete_features)
+      sel_hot_cols(purrr::imap(groups, \(cols, g) cols[cols %in% c(sel[[g]], flagged)]))
+    }) |> shiny::bindEvent(input_data$rings_data)
 
     # if there are comments to handle, initialize images_edited with input rxsmeta data
     # and show the progress tab, else hide it
@@ -275,14 +441,15 @@ flags_server <- function(id, main_session, comments_out) {
                            input_data$rxsmeta_data,
                            ignoreInit = TRUE)
 
-    # update filter wp input based on sel site and species
+    # update filter wp input based on sel site and species (empty filter: all)
     shiny::observe({
-      shiny::req(input_data$rxsmeta_data, input$filt_site)
+      shiny::req(input_data$rxsmeta_data)
       wp_choices <- input_data$rxsmeta_data |>
-        dplyr::filter(
-          image_label %in% input_data$rings_data$image_label,
-          site_label %in% input$filt_site,
-        )
+        dplyr::filter(image_label %in% input_data$rings_data$image_label)
+      if (shiny::isTruthy(input$filt_site)) {
+        wp_choices <- wp_choices |>
+          dplyr::filter(site_label %in% input$filt_site)
+      }
       if (shiny::isTruthy(input$filt_species)) {
         wp_choices <- wp_choices |>
           dplyr::filter(species_code %in% input$filt_species)
@@ -296,7 +463,29 @@ flags_server <- function(id, main_session, comments_out) {
         selected = wp_choices
       )
     }) |> shiny::bindEvent(input$filt_site, input$filt_species,
-                           ignoreInit = TRUE)
+                           ignoreInit = TRUE, ignoreNULL = FALSE)
+
+    # species and site filters show all choices; if the selection in one leaves
+    # no data with the other, the other is reset to all its choices with data
+    shiny::observe({
+      shiny::req(input_data$rxsmeta_data, input$filt_species, input$filt_site)
+      df <- input_data$rxsmeta_data |>
+        dplyr::filter(image_label %in% input_data$rings_data$image_label,
+                      species_code %in% input$filt_species)
+      if (!any(df$site_label %in% input$filt_site)) {
+        shiny::updateSelectInput(session, "filt_site", selected = unique(df$site_label))
+      }
+    }) |> shiny::bindEvent(input$filt_species, ignoreInit = TRUE)
+
+    shiny::observe({
+      shiny::req(input_data$rxsmeta_data, input$filt_site, input$filt_species)
+      df <- input_data$rxsmeta_data |>
+        dplyr::filter(image_label %in% input_data$rings_data$image_label,
+                      site_label %in% input$filt_site)
+      if (!any(df$species_code %in% input$filt_species)) {
+        shiny::updateSelectInput(session, "filt_species", selected = unique(df$species_code))
+      }
+    }) |> shiny::bindEvent(input$filt_site, ignoreInit = TRUE)
 
     # enable/disable sector selection based on selected parameter
     shiny::observe({
@@ -351,12 +540,18 @@ flags_server <- function(id, main_session, comments_out) {
       shiny::removeModal()
     }) |> shiny::bindEvent(input$confirm_plots)
 
-    # variable height for the plot depending on shown subplots
+    # variable height for the plot depending on shown subplots; the container
+    # can be resized by dragging (www/js/plot_resize.js), and a dragged height
+    # (input$plot_height) is kept on rerender
     output$main_plot_ui <- shiny::renderUI({
       shiny::req(df_selwp())
-      height <- compute_plot_height(sel_subplots())
+      default_height <- compute_plot_height(sel_subplots())
+      height <- shiny::isolate(input$plot_height) %||% default_height
       shiny::div(
-        style = paste0("height: ", height),
+        class = "plot-resizable",
+        style = paste0("height: ", height, "px"),
+        `data-default-height` = default_height,
+        `data-input-id` = ns("plot_height"),
         plotly::plotlyOutput(ns("main_plot"), height = "100%")
       )
     })
@@ -376,7 +571,9 @@ flags_server <- function(id, main_session, comments_out) {
 
     # reactive df_crn as basis for chronology traces
     df_crn <- shiny::reactive({
-      shiny::req(rings_data_org(), input$filt_wp, input$sel_param)
+      # wait until sel_param follows new input data (one flush later)
+      shiny::req(rings_data_org(), input$filt_wp, input$sel_param,
+                 input$sel_param %in% c(names(rings_data_org()), names(input_data$prf_data)))
 
       df <- build_chronology_df(
         rings_data = rings_data_org(),
@@ -396,14 +593,15 @@ flags_server <- function(id, main_session, comments_out) {
 
     # reactive df_selwp for trace of selected woodpiece
     # (includes also exclude_dupl years for plotting markers not on curve)
+    # wait until sel_woodpiece follows a change of filt_wp (one flush later)
     df_selwp <- shiny::reactive({
-      shiny::req(df_crn(), sel_woodpiece())
+      shiny::req(df_crn(), sel_woodpiece(), sel_woodpiece() %in% input$filt_wp)
       dplyr::filter(df_crn(), woodpiece_label == sel_woodpiece())
     })
 
     # reactive df_otherwps for traces of all other woodpieces
     df_otherwps <- shiny::reactive({
-      shiny::req(df_crn(), sel_woodpiece())
+      shiny::req(df_crn(), sel_woodpiece(), sel_woodpiece() %in% input$filt_wp)
       df_crn() |>
         dplyr::filter(woodpiece_label != sel_woodpiece(), !exclude_dupl)
     })
@@ -567,8 +765,15 @@ flags_server <- function(id, main_session, comments_out) {
     # PLOT REACTIVITY ----------------------------------------------------------
     ## plot clicks -------------------------------------------------------------
     # capture click events on crn or cov plots, identify clicked trace and role
+
+    # TRUE once plot data exist; unlike df_selwp(), it does not change with
+    # filters, so data changes do not replay the last click in plot_click()
+    plot_ready <- shiny::reactiveVal(FALSE)
+    shiny::observe(plot_ready(TRUE)) |>
+      shiny::bindEvent(df_selwp(), once = TRUE)
+
     plot_click <- shiny::reactive({
-      shiny::req(df_selwp())
+      shiny::req(plot_ready())
       event <- plotly::event_data(
         "plotly_click", source = "crn_plot", priority = "event"
       )
@@ -845,6 +1050,9 @@ flags_server <- function(id, main_session, comments_out) {
     js_selrow <- readLines("www/js/selrow_to_input.js") |>
       paste(collapse = "\n")
 
+    js_layout <- readLines("www/js/hot_layout.js") |>
+      paste(collapse = "\n")
+
      # add selected row tracking to hot
     
     # UI: hot card header title with dynamic selected image
@@ -870,19 +1078,24 @@ flags_server <- function(id, main_session, comments_out) {
     })
 
     # update images_edited()$comment_handled when user clicks the checkbox
+    # (also fires when the checkbox is rerendered for another image, so only
+    # on a changed value)
     shiny::observe({
       shiny::req(images_edited(), sel_image())
       df <- images_edited()
       img <- sel_image()
+      shiny::req(!identical(df$comment_handled[df$image_label == img], input$comment_handled))
       df[df$image_label == img,"comment_handled"] <- input$comment_handled
       images_edited(df)
+      unsaved(TRUE)
+      meta_unsaved(TRUE)
     }) |> shiny::bindEvent(input$comment_handled, ignoreInit = TRUE, ignoreNULL = TRUE)
 
 
     # UI: show modal when clicking on table settings
     shiny::observe({
       shiny::showModal(
-        hot_settings_modal(ns, sel_hot_cols())
+        hot_settings_modal(ns, sel_hot_cols(), count_flagged(rings_data_edited()))
       )
     }) |> shiny::bindEvent(input$tbl_settings)
 
@@ -898,6 +1111,16 @@ flags_server <- function(id, main_session, comments_out) {
         )
       )
     }) |> shiny::bindEvent(input$confirm_cols)
+
+    # "Select all · none" links per column group in the modal
+    purrr::iwalk(flag_col_groups, \(g, id) {
+      shiny::observe({
+        shiny::updateCheckboxGroupInput(session, id, selected = g$choices)
+      }) |> shiny::bindEvent(input[[paste0(id, "_all")]])
+      shiny::observe({
+        shiny::updateCheckboxGroupInput(session, id, selected = character(0))
+      }) |> shiny::bindEvent(input[[paste0(id, "_none")]])
+    })
 
     # prepare reactive as basis for hot
     df_rings_hot <- shiny::reactive({
@@ -935,13 +1158,13 @@ flags_server <- function(id, main_session, comments_out) {
       ro_ids_excldupl <- which(!df_rings$duplicate_ring) - 1
       warn_col_ids <- which(names(df_rings) %in% disqual_issues) - 1
 
-      hot_height <- min(nrow(df_rings) * 23L + 26L, 400L) + 5L
-
+      # no height: the table grows to show all rows, the page scrolls;
+      # column widths and header rotation are set in www/js/hot_layout.js
       hot <- rhandsontable::rhandsontable(
         df_rings,
         stretchH = "all",
         contextMenu = FALSE,
-        height = hot_height
+        afterInit = htmlwidgets::JS("function() { fillToLastRow(this); }")
       ) |> # style the mandatory columns
       rhandsontable::hot_col(
         "duplicate_ring",
@@ -988,14 +1211,21 @@ flags_server <- function(id, main_session, comments_out) {
       }
 
       hot |>
-        rhandsontable::hot_cols(colWidths = 25) |>
         # add esc key functionality to table
         htmlwidgets::onRender(js_escape) |>
         # keep track of user selected row in table
         htmlwidgets::onRender(js_selrow,
                               data = list(
                                 selrow_idx = selring_idx,
-                                input_id = ns("sel_hot_row")))
+                                input_id = ns("sel_hot_row"))) |>
+        # column widths and horizontal or rotated headers depending on the
+        # available width (px; text_share of the table width for comment)
+        htmlwidgets::onRender(js_layout,
+                              data = list(
+                                text_col = "comment",
+                                text_share = 0.25, text_min = 200, text_max = 400,
+                                fixed_widths = list(affected_tissue = 80),
+                                min_width = 28))
 
     }) |> shiny::bindEvent(df_rings_hot(), ignoreNULL = TRUE)
 
@@ -1031,6 +1261,8 @@ flags_server <- function(id, main_session, comments_out) {
       rhandsontable::hot_to_r(input$img_flags) |>
         dplyr::mutate(dplyr::across(dplyr::any_of(logical_col_names), as.logical))
     })
+
+    observe_hot_edits(input, "img_flags", unsaved)
 
     # update rings_data_edited with the edited flags from the hot
     shiny::observe({
@@ -1109,7 +1341,9 @@ flags_server <- function(id, main_session, comments_out) {
 
         prev_wp <- sel_woodpiece()
         if (prev_wp != clicked_img$woodpiece) {
-          # causes plot rerender
+          # causes plot rerender via sel_woodpiece() > df_selwp();
+          # set it first so the sel_wp_trace observer skips its reset
+          sel_woodpiece(clicked_img$woodpiece)
           shiny::updateSelectInput(session, "sel_wp_trace", selected = clicked_img$woodpiece)
         } else {
           p <- plotly::plotlyProxy("main_plot", session)
@@ -1121,6 +1355,23 @@ flags_server <- function(id, main_session, comments_out) {
 
 
     # OPEN IMAGES --------------------------------------------------------------
+    # image types for the roxas version of the images data; all if unknown
+    img_types <- shiny::reactive({
+      rxsmeta <- input_data$rxsmeta_data
+      rv <- attr(rxsmeta, "roxas_version") %||% rxs2tria:::infer_rv_from_data(rxsmeta)
+      if (is.null(rv)) names(image_types) else image_types_rv[[rv]]
+    })
+
+    shiny::observe({
+      shiny::showModal(img_settings_modal(ns, img_settings, img_types()))
+    }) |> shiny::bindEvent(input$img_settings)
+
+    shiny::observe({
+      shiny::removeModal()
+      img_settings$auto_open <- input$auto_open_image
+      img_settings$pref <- input$img_pref
+    }) |> shiny::bindEvent(input$confirm_img_settings)
+
     # when button is clicked
     shiny::observe({
       if (!shiny::isTruthy(sel_image())) {
@@ -1131,38 +1382,34 @@ flags_server <- function(id, main_session, comments_out) {
 
       safe_block({
         rxsmeta <- input_data$rxsmeta_data
-        if (is.null(rxsmeta) || !"fname_image" %in% names(rxsmeta)) {
-          stop("Provide `QWAimages` data with valid `$fname_image` filepaths to open images.")
+        fname_cols <- intersect(c("fname_image", "fname_settings", "fname_cells", "fname_rings"),
+                                names(rxsmeta))
+        if (is.null(rxsmeta) || length(fname_cols) == 0) {
+          stop("Provide `QWAimages` data with `$fname_image` (or other `$fname_*`) filepaths to open images.")
         }
         # exactly one row per image_label is ensured at input validation
         img_meta <- rxsmeta |> dplyr::filter(image_label == sel_img)
-        if (is.na(img_meta$fname_image)) {
-          stop("No image filepath available in `$fname_image`.")
+        # folder of the ROXAS files; the original image may be missing
+        any_path <- stats::na.omit(unlist(img_meta[fname_cols]))[1]
+        if (is.na(any_path)) {
+          stop("No filepaths available in `$", paste(fname_cols, collapse = "`, `$"), "`.")
         }
-        image_path <- img_meta$fname_image
-        base_path <- dirname(image_path)
+        image_path <- img_meta$fname_image %||% NA_character_
+        base_path <- dirname(any_path)
 
-        # check for annotated images in same folder, any image extension
-        name_esc <- stringr::str_escape(img_meta$org_img_name)
-        img_ext <- "\\.(jpe?g|png|tiff?|bmp)$"
-        annotated_image <- list.files(
-          base_path,
-          pattern = paste0("^", name_esc, "_annotated", img_ext),
-          full.names = TRUE, ignore.case = TRUE
-        )
-        annotated_twin <- list.files(
-          base_path,
-          pattern = paste0("^", name_esc, "_annotated_twin", img_ext),
-          full.names = TRUE, ignore.case = TRUE
-        )
-
-        # Prefer annotated > twin > image file
-        file_to_open <- c(annotated_image, annotated_twin, image_path)[1]
-        # annotated files are found on disk, but image_path from the metadata may be outdated
-        if (!file.exists(file_to_open)) {
-          stop("Image file not found (moved or renamed?): ", file_to_open)
+        # preferred image type first, then the others in fallback order
+        types <- c(img_settings$pref, setdiff(img_types(), img_settings$pref))
+        found <- find_image_file(base_path, img_meta$org_img_name, image_path, types)
+        if (is.null(found)) {
+          stop("No image file found in: ", base_path,
+               if (!is.na(image_path)) paste0(" (original moved or renamed? ", image_path, ")"))
         }
-        browseURL(file_to_open)
+        if (found$type != img_settings$pref) {
+          shiny::showNotification(glue::glue(
+            "No {image_types[[img_settings$pref]]} image found, opened {image_types[[found$type]]}."
+          ), type = "message")
+        }
+        browseURL(found$file)
       },
         err_title = glue::glue("Error opening image {sel_img}"),
         err_message = "",
@@ -1173,7 +1420,7 @@ flags_server <- function(id, main_session, comments_out) {
 
     # auto open if sel_image changes if option is TRUE
     shiny::observe({
-      shiny::req(input$auto_open_image)
+      shiny::req(img_settings$auto_open)
       cat(glue::glue(".   auto open image {sel_image()}"), "\n")
       # trigger image open button when sel_image changes
       shinyjs::click("show_image")
@@ -1181,61 +1428,195 @@ flags_server <- function(id, main_session, comments_out) {
 
 
     # SAVING DATA -----------------------------------------------------------
-    # open save settings modal when gear icon clicked
-    shiny::observe({
-      shiny::req(input_data$rings_data)
-      have_comments <- shiny::isTruthy(images_edited())
-      shiny::showModal(save_modal(ns, save_settings, have_comments))
-    }) |> shiny::bindEvent(input$save_settings_btn)
+    # show the save modal; close_after: quit the app after saving (cf. "Save
+    # and quit"); the counter re-renders its rows
+    save_modal_shown <- shiny::reactiveVal(0)
+    show_save_modal <- function(close_after = FALSE) {
+      close_after_save(close_after)
+      shiny::showModal(save_modal(ns, save_ds()))
+      save_modal_shown(shiny::isolate(save_modal_shown()) + 1)
+    }
 
-    # open save settings modal when save button is clicked for the first time
-    # i.e. save_settings$not_set is still TRUE
+    # first click on the save button (no paths yet) or "Save as": save modal;
+    # later clicks write to the paths confirmed in the modal
     shiny::observe({
-      shiny::req(save_settings$not_set, input_data$rings_data)
-      have_comments <- shiny::isTruthy(images_edited())
-      shiny::showModal(save_modal(ns, save_settings, have_comments))
+      shiny::req(rings_data_edited())
+      if (save_settings$not_set) show_save_modal() else quick_save()
     }) |> shiny::bindEvent(input$save_btn)
+    shiny::observe({
+      shiny::req(rings_data_edited())
+      show_save_modal()
+    }) |> shiny::bindEvent(input$save_as_btn)
 
-    # conditional logics for the modal UI
+    # save modal: folder, dataset name (debounced, regenerates the file names)
+    # and one row per component (cf. save_defaults())
+    shinyFiles::shinyDirChoose(input, "save_folder", roots = folder_roots, session = session)
     shiny::observe({
-      is_file <- "file" %in% input$modal_save_to
-      shinyjs::toggleState("modal_filepath", condition = is_file)
-      shinyjs::toggleState("modal_varname", condition = "env" %in% input$modal_save_to)
-      shinyjs::toggleState("save_confirm", condition =
-        (is_file && shiny::isTruthy(input$modal_filepath)) ||
-          (("env" %in% input$modal_save_to) && shiny::isTruthy(input$modal_varname))
+      shiny::req(is.list(input$save_folder))
+      path <- shinyFiles::parseDirPath(folder_roots, input$save_folder)
+      if (length(path) == 1) save_dir(path)
+    }) |> shiny::bindEvent(input$save_folder)
+    output$save_folder_path <- shiny::renderUI(folder_path_ui(save_dir()))
+    save_dsname_d <- shiny::debounce(shiny::reactive(input$save_dsname), 500)
+
+    save_labels <- c(rings = "Rings", cells = "Cells", meta = "Images metadata",
+                     profile = "Sector profile")
+    # components of the loaded data (rows of the save modal)
+    save_comps <- shiny::reactive({
+      s <- src()
+      c("rings", if (!is.null(s$data$cells)) "cells", if (!is.null(s$meta)) "meta",
+        if (!is.null(s$profile)) "profile")
+    })
+
+    output$save_rows_ui <- shiny::renderUI({
+      save_modal_shown()
+      s <- src()
+      dir <- save_dir()
+      ds <- save_dsname_d() %||% save_ds()
+      shiny::req(s, dir)
+      defs <- save_defaults(s, dir, ds, use_loaded = identical(ds, prefill_ds_name(s)),
+                            meta_changed = shiny::isolate(meta_unsaved()))
+      shiny::tagList(
+        purrr::imap(defs, \(d, comp) save_row(ns, comp, save_labels[[comp]], d)),
+        if (is.null(s$data$cells)) save_cells_info(dir, ds)
       )
-    }) |> shiny::bindEvent(input$modal_save_to,
-                           input$modal_filepath,
-                           input$modal_varname, ignoreNULL = FALSE)
-    
-    # on confirm save in modal, update settings and save data
+    })
+
+    # file names of the ticked rows, named by component
+    save_targets <- shiny::reactive({
+      comps <- save_comps()
+      ticked <- comps[vapply(comps, \(comp) isTRUE(input[[paste0("save_", comp)]]), logical(1))]
+      vapply(ticked, \(comp) trimws(input[[paste0("save_file_", comp)]] %||% ""), character(1))
+    })
+
+    # status per row: existing file, new file or same name as another row
+    purrr::walk(names(save_labels), function(comp) {
+      output[[paste0("save_status_", comp)]] <- shiny::renderUI({
+        file <- trimws(input[[paste0("save_file_", comp)]] %||% "")
+        shiny::req(nzchar(file), save_dir())
+        note <- if (sum(save_targets() == file) > 1) {
+          "Same name as another row"
+        } else if (fs::file_exists(fs::path(save_dir(), file))) {
+          "Replaces the existing file"
+        } else {
+          "New file"
+        }
+        shiny::tags$span(note, class = "small")
+      })
+    })
+
+    # Save only with a file name per ticked row, all different
     shiny::observe({
-      save_settings$not_set <- FALSE
-      save_settings$save_to <- input$modal_save_to
-      save_settings$filepath <- input$modal_filepath
-      save_settings$varname <- input$modal_varname
-      save_settings$save_imgs_to <- input$modal_saveimg_to
-      save_settings$filepath_rxsmeta <- input$modal_filepath_imgs
-      save_settings$varname_rxsmeta <- input$modal_varname_imgs
+      files <- save_targets()
+      shinyjs::toggleState("save_confirm",
+                           condition = all(nzchar(files)) && !anyDuplicated(files))
+    })
+
+    # edited data for saving and returning on close (cf. prepare_flags_out())
+    flags_data_out <- function() {
+      prepare_flags_out(src(),
+                        rings_data_edited(),
+                        input_data$rings_data |> init_char_columns(),
+                        handled = images_edited())
+    }
+
+    # save the components with a path (cf. save_flags_out()), TRUE on success
+    save_paths <- function(paths) {
+      saved <- isTRUE(save_flags_out(flags_data_out(), paths))
+      if (saved) {
+        if (!is.null(paths$meta)) meta_unsaved(FALSE)
+        unsaved(meta_unsaved())
+        last_saved(list(time = Sys.time(), file = fs::path_file(paths$rings)))
+      }
+      saved
+    }
+
+    # quick save: the rings, and the images metadata if comment_handled
+    # changed; the save modal if there is no metadata path yet
+    quick_save <- function(close_after = FALSE) {
+      if (meta_unsaved() && is.null(save_settings$paths$meta)) {
+        show_save_modal(close_after)
+        return(FALSE)
+      }
+      save_paths(list(
+        rings = save_settings$paths$rings,
+        meta = if (meta_unsaved()) save_settings$paths$meta
+      ))
+    }
+
+    # on confirm in the save modal, save the ticked rows; later quick saves
+    # write the rings and meta to the same paths
+    shiny::observe({
+      files <- save_targets()
+      paths <- as.list(stats::setNames(as.character(fs::path(save_dir(), files)), names(files)))
       shiny::removeModal()
       shiny::req(rings_data_edited())
-      df_edited <- rings_data_edited()
-      df_org <- input_data$rings_data |> init_char_columns()
-      save_ring_edits(df_edited, df_org, save_settings,
-                      rxsmeta = input_data$rxsmeta_data,
-                      handled = images_edited())
+      if (save_paths(paths)) {
+        save_settings$paths <- paths[intersect(names(paths), c("rings", "meta"))]
+        save_settings$not_set <- FALSE
+        save_ds(input$save_dsname %||% save_ds())
+        if (close_after_save()) close_app()
+      }
     }) |> shiny::bindEvent(input$save_confirm)
 
+    # unsaved indicator: dot on the save button, title prefix and leave-page
+    # guard (inst/shiny_theme/js/unsaved.js), save state in the save button tooltip
     shiny::observe({
-      settings_set <- !save_settings$not_set
-      shiny::req(settings_set, rings_data_edited())
-      df_edited <- rings_data_edited()
-      df_org <- input_data$rings_data |> init_char_columns()
-      save_ring_edits(df_edited, df_org, save_settings,
-                      rxsmeta = input_data$rxsmeta_data,
-                      handled = images_edited())
-    }) |> shiny::bindEvent(input$save_btn)
+      session$sendCustomMessage("unsaved", list(id = ns("save_btn"), unsaved = unsaved()))
+      tooltip <- if (unsaved()) {
+        "Unsaved changes"
+      } else if (!is.null(last_saved())) {
+        glue::glue("Saved {format(last_saved()$time, '%H:%M')} → {last_saved()$file}")
+      } else {
+        "No changes"
+      }
+      bslib::update_tooltip("save_btn_tt", tooltip)
+    })
+
+    # CLOSING THE APP ----------------------------------------------------------
+    # edited data returned to R on close (cf. launch_flags_app()), NULL
+    # without data
+    flags_result <- function() {
+      if (is.null(rings_data_edited())) return(NULL)
+      prepare_flags_return(flags_data_out())
+    }
+
+    # stop the app, returning the edited data to R (no leave-page guard after)
+    close_app <- function() {
+      session$sendCustomMessage("unsaved", list(id = ns("save_btn"), unsaved = FALSE))
+      result <- flags_result()
+      shiny::showModal(quit_modal(!is.null(result), "launch_flags_app()", "flags"))
+      shiny::stopApp(result)
+    }
+
+    # close directly, or ask to save first if there are unsaved changes; not
+    # from a window without data while another holds data
+    shiny::observe({
+      if (other_has_data(app_state, main_session)) {
+        shiny::showModal(other_window_modal("close"))
+      } else if (unsaved()) {
+        shiny::showModal(close_modal(ns))
+      } else {
+        close_app()
+      }
+    }) |> shiny::bindEvent(input$close_btn)
+
+    shiny::observe(close_app()) |> shiny::bindEvent(input$close_nosave)
+
+    # save and close; without paths yet, the save as modal closes after saving
+    shiny::observe({
+      shiny::removeModal()
+      if (save_settings$not_set) {
+        show_save_modal(close_after = TRUE)
+      } else if (quick_save(close_after = TRUE)) {
+        close_app()
+      }
+    }) |> shiny::bindEvent(input$close_save)
+
+    # closing the window with data, or the last window, also ends the app
+    # (returning this window's data), unless a new session connects within a
+    # few seconds (page reload, which discards the edits)
+    track_app_session(app_state, main_session, flags_result)
 
     # EXPORT RWL ---------------------------------------------------------------
     # build the rwl for the current selection (incl. live edits and
@@ -1367,6 +1748,8 @@ flags_server <- function(id, main_session, comments_out) {
 
     # # DEBUG OUTPUT -------------------------------------------------------------
     # output$debug <- shiny::renderPrint({
+    #   str(plot_click()[c("curveNumber", "x", "y", "wp_label")])
+    # })
     #   #sel_marker()
     #   #sel_subplots()
     #   #flags_out()

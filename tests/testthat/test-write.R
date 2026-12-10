@@ -26,7 +26,7 @@ test_that("write_QWAmetadata drops all-empty optional meta_input fields only", {
   raw <- write_read_raw(x)
 
   expect_false(any(c("aff_department", "aff_street", "aff_plz") %in% names(raw$authors[[1]])))
-  expect_false(any(c("embargoed_until", "acknowledgements") %in% names(raw$dataset[[1]])))
+  expect_false("acknowledgements" %in% names(raw$dataset[[1]]))
   expect_true("description" %in% names(raw$dataset[[1]]))
   expect_true("n_trees" %in% names(raw$sites[[1]])) # derived
 
@@ -35,20 +35,12 @@ test_that("write_QWAmetadata drops all-empty optional meta_input fields only", {
   expect_true("acknowledgements" %in% names(raw$dataset[[1]]))
 })
 
-test_that("write_QWAmetadata keeps empty conditionally required fields where they apply", {
-  # public: license kept if empty, embargo date dropped
+test_that("write_QWAmetadata keeps empty conditionally required fields", {
   x <- meta_example
   x$dataset$ds_license <- NA_character_
   x$dataset$embargoed_until <- NA_character_
   ds <- write_read_raw(x)$dataset[[1]]
-  expect_true("ds_license" %in% names(ds))
-  expect_false("embargoed_until" %in% names(ds))
-
-  # restricted: embargo date kept if empty, license dropped
-  x$dataset$ds_access <- "restricted"
-  ds <- write_read_raw(x)$dataset[[1]]
-  expect_true("embargoed_until" %in% names(ds))
-  expect_false("ds_license" %in% names(ds))
+  expect_true(all(c("ds_license", "embargoed_until") %in% names(ds)))
 })
 
 test_that("written QWAmetadata reads back with the same values", {
@@ -140,4 +132,33 @@ test_that("write_QWAdata drops derived columns with keep_derived = FALSE", {
                                           overwrite = TRUE, keep_derived = FALSE))
   expect_equal(readLines(files$file_cells)[1], "image_label,year,xpix,ypix,la")
   expect_equal(readLines(files$file_rings)[1], "woodpiece_label,slide_label,image_label,year,mrw")
+})
+
+test_that("write_QWAdata writes only the given or present components", {
+  cells <- tibble::tibble(image_label = "IMG1", year = 2000, xpix = 1, ypix = 1, la = 10)
+  rings <- tibble::tibble(woodpiece_label = "WP1", slide_label = "WP1_SL1",
+                          image_label = "IMG1", year = 2000, mrw = 100)
+  dir <- tempfile()
+  dir.create(dir)
+
+  # only file_rings given
+  file_rings <- file.path(dir, "rings.csv")
+  files <- suppressMessages(write_QWAdata(new_QWAdata(cells, rings), file_rings = file_rings,
+                                          compress = FALSE))
+  expect_null(files$file_cells)
+  expect_equal(files$file_rings, file_rings)
+  expect_equal(fs::path_file(fs::dir_ls(dir)), "rings.csv")
+
+  # dir with a rings-only object
+  dir2 <- tempfile()
+  dir.create(dir2)
+  files <- suppressMessages(write_QWAdata(new_QWAdata(rings = rings), dir2, compress = FALSE))
+  expect_null(files$file_cells)
+  expect_equal(fs::path_file(fs::dir_ls(dir2)), "QWArings.csv")
+
+  # path for a missing component, dir and file together
+  expect_error(write_QWAdata(new_QWAdata(rings = rings), file_cells = file.path(dir, "cells.csv")),
+               "has no cells")
+  expect_error(write_QWAdata(new_QWAdata(cells, rings), dir, file_rings = file_rings),
+               "not both or neither")
 })

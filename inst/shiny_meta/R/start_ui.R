@@ -1,3 +1,10 @@
+# load button, separate from start_ui() to be placed in any sidebar
+start_load_ui <- function(id) {
+  ns <- shiny::NS(id)
+  shiny::actionButton(ns("open_input_modal"), "Load input data",
+    icon = shiny::icon('file-arrow-up'), class = "btn-secondary")
+}
+
 start_ui <- function(id) {
   ns <- shiny::NS(id)
 
@@ -10,24 +17,23 @@ start_ui <- function(id) {
       # card to load input data ------------------------------------------------
       shiny::tags$p(
         "You can start a new submission from the raw ROXAS metadata collected
-        into a", shiny::code('QWAimages'), "object, or continue editing a", 
-        shiny::code('QWAmetadata'), "object. Load data either from file or from 
-        the current R environment."),
-       
-      shiny::actionButton(ns("btn_input"), "Load input data", icon = shiny::icon('file-arrow-up')),
+        into a", shiny::code('QWAimages'), "object, or continue editing a",
+        shiny::code('QWAmetadata'), "object. Load data from file, or pass it with",
+        shiny::code('launch_metadata_app(meta)'), "when launching the app."),
+
+      start_load_ui(id),
 
       bslib::card(
         class = 'card-note',
         bslib::card_header(
-          class = 'bg-primary',
-          shiny::span(shiny::icon("exclamation", style = "color: white"),'Note')),
+          shiny::span(shiny::icon("exclamation"),'Note')),
         "For large datasets, allow some time for each tab to load."
       ),
 
       # show selected data source ----------------------------------------------
       shiny::hr(class = "hr-slim"),
       shiny::span(
-        shiny::span('Source of shown data', style=paste("font-weight:bold; color:", prim_col)),
+        shiny::strong('Source of shown data'),
         shiny::htmlOutput(ns("file_status"))
       ),
 
@@ -49,7 +55,7 @@ start_ui <- function(id) {
 
       # next button
       shiny::hr(),
-      shiny::actionButton(ns('btn_next'), 'Next', icon = shiny::icon('angle-double-right'))
+      shiny::actionButton(ns('btn_next'), 'Next', icon = shiny::icon('angle-double-right'), class = "btn-outline-secondary")
     ),
 
     # main content -------------------------------------------------------------
@@ -89,7 +95,8 @@ start_ui <- function(id) {
         shiny::tags$p(
           shiny::icon("info", class = "me-1"),
           "The tables in this app support Excel-like keyboard shortcuts (e.g. copy/paste with Ctrl+C / Ctrl+V).",
-          "Or click and drag the blue square in the bottom right corner of a cell to use autofill."),
+          "Or click and drag the blue square in the bottom right corner of a cell to use autofill,",
+          "or double-click it to fill down to the end of the table."),
         shiny::conditionalPanel(
           condition = "output.roxas_data_available",
           shiny::hr(),

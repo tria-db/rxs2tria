@@ -80,13 +80,19 @@ test_that("check_QWAimages returns the pass state and aborts with strict", {
   expect_false(res)
 })
 
-test_that("check_QWAimages informs on empty values, except fname_* and EXIF columns", {
+test_that("check_QWAimages warns on images without settings or image file data", {
   imgs <- read_quiet(tria_file)$images
-  imgs$sw_version[1] <- NA
-  imgs$img_software <- NA_character_
-  msgs <- capture_messages(check_QWAimages(imgs, submission = FALSE))
-  expect_match(msgs, "sw_version` \\(1 row\\)", all = FALSE)
-  expect_no_match(paste(msgs, collapse = ""), "img_software|fname_")
+  rv <- attr(imgs, "roxas_version")
+  imgs[1, intersect(names(imgs), schema_cols(rv, "settings"))] <- NA
+  w <- capture_warnings(res <- suppressMessages(check_QWAimages(imgs, submission = FALSE)))
+  expect_match(w, "no settings file data", all = FALSE)
+  expect_false(res)
+
+  imgs[1, intersect(names(imgs), schema_cols(rv, "image_meta"))] <- NA
+  w <- capture_warnings(suppressMessages(check_QWAimages(imgs, submission = FALSE)))
+  expect_match(w, "no settings and image file data", all = FALSE)
+  expect_error(suppressMessages(check_QWAimages(imgs, submission = FALSE, strict = TRUE)),
+               "settings and/or image file data")
 })
 
 test_that("check_QWAmetadata warns on absent required components", {
@@ -104,6 +110,14 @@ test_that("check_QWAmetadata informs on absent optional components", {
   x["related"] <- list(NULL)
   msgs <- capture_messages(check_QWAmetadata(x))
   expect_match(msgs, "related.*not provided", all = FALSE)
+})
+
+test_that("check_QWAmetadata informs on licence 'other' without an issue", {
+  x <- suppressWarnings(read_quiet(sub_file))
+  x$dataset$ds_license <- "other"
+  msgs <- capture_messages(res <- check_QWAmetadata(x))
+  expect_match(msgs, "ds_license.*other.*licence text", all = FALSE)
+  expect_true(res)
 })
 
 test_that("check_QWAmetadata warns on hierarchy mismatches", {
@@ -151,6 +165,17 @@ test_that("check_QWAmetadata warns on authors issues", {
   bad_email <- x
   bad_email$authors$email[2] <- "not-an-email"
   expect_warning(check(bad_email), "expected format.*email")
+
+  bad_orcid <- x
+  bad_orcid$authors$orcid[2] <- "0000-0002-1825-0098"
+  expect_warning(check(bad_orcid), "invalid ORCID check digit.*0000-0002-1825-0098")
+})
+
+test_that("orcid_checksum_ok validates the ISO 7064 MOD 11-2 check digit", {
+  expect_true(orcid_checksum_ok("0000-0002-1825-0097"))
+  expect_true(orcid_checksum_ok("0000-0002-1694-233X"))
+  expect_false(orcid_checksum_ok("0000-0002-1825-0098"))
+  expect_false(orcid_checksum_ok("0000-0002-1694-2330"))
 })
 
 test_that("check_QWAmetadata warns on species and description issues", {
