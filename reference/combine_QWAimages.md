@@ -29,4 +29,5 @@ object
 ## See also
 
 [`combine_QWAdata()`](https://tria-db.github.io/rxs2tria/reference/combine_QWAdata.md),
-[`combine_QWAmetadata()`](https://tria-db.github.io/rxs2tria/reference/combine_QWAmetadata.md)
+[`combine_QWAmetadata()`](https://tria-db.github.io/rxs2tria/reference/combine_QWAmetadata.md),
+[`vignette("update-combine")`](https://tria-db.github.io/rxs2tria/articles/update-combine.md)

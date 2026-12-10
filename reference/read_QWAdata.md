@@ -20,9 +20,13 @@ read_QWAdata(
 
 - dir:
 
-  Directory to search for cells and rings files. Both are read if found;
-  if one is missing, a warning is issued and that component is omitted.
-  Mutually exclusive with `file_cells`/`file_rings`.
+  Directory to search for files named
+  `[{dataset_name}_]QWAcells.csv(.gz)` and
+  `[{dataset_name}_]QWArings.csv(.gz)` (as written by
+  [`write_QWAdata()`](https://tria-db.github.io/rxs2tria/reference/write_QWAdata.md)).
+  Both are read if found; if one is missing, a warning is issued and
+  that component is omitted. Mutually exclusive with
+  `file_cells`/`file_rings`.
 
 - file_cells, file_rings:
 
@@ -33,8 +37,9 @@ read_QWAdata(
 
 - dataset_name:
 
-  Optional string to disambiguate when multiple matching files are found
-  in `dir`.
+  Prefix of the file names in `dir` (as in
+  [`write_QWAdata()`](https://tria-db.github.io/rxs2tria/reference/write_QWAdata.md)),
+  to choose between several datasets in `dir`.
 
 ## Value
 

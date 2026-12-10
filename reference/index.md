@@ -5,7 +5,7 @@
 Functions for extracting metadata from the raw ROXAS (AI) output files.
 
 - [`get_roxas_files()`](https://tria-db.github.io/rxs2tria/reference/get_roxas_files.md)
-  : Identify the ROXAS (AI) files in a directory
+  : Compile ROXAS (AI) files
 - [`get_structure_from_filenames()`](https://tria-db.github.io/rxs2tria/reference/get_structure_from_filenames.md)
   [`extract_data_structure()`](https://tria-db.github.io/rxs2tria/reference/get_structure_from_filenames.md)
   : Extract the hierarchical data structure from ROXAS file names

@@ -40,8 +40,7 @@ write_QWAmetadata(
   If `TRUE` (default), optional fields filled in the Shiny apps
   (`colType` `"meta_input"` or `"qc_input"`) that are empty in all rows
   of a component are not written. Fields required under a condition
-  (e.g. `embargoed_until` for restricted datasets) are kept where it
-  applies.
+  (e.g. `embargoed_until` for restricted datasets) are always kept.
 
 ## Value
 

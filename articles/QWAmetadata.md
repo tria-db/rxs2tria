@@ -57,12 +57,13 @@ apply to submission files only.
 
 In normal use, `QWAmetadata` is assembled through the interactive
 metadata Shiny app, which takes a `QWAimages` object as its starting
-point and guides you through all components. The output is exported as a
-JSON file that can be read back at any time:
+point and guides you through all components. The app returns the
+`QWAmetadata` object and saves it as a JSON file that can be read back
+at any time:
 
 ``` r
 
-launch_metadata_app()
+QWA_metadata <- launch_metadata_app(meta = rxs_images)
 
 QWA_metadata <- read_QWAmetadata("output/my_dataset_QWAmetadata.json")
 ```

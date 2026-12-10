@@ -36,4 +36,5 @@ kept.
 ## See also
 
 [`combine_QWAimages()`](https://tria-db.github.io/rxs2tria/reference/combine_QWAimages.md),
-[`combine_QWAmetadata()`](https://tria-db.github.io/rxs2tria/reference/combine_QWAmetadata.md)
+[`combine_QWAmetadata()`](https://tria-db.github.io/rxs2tria/reference/combine_QWAmetadata.md),
+[`vignette("update-combine")`](https://tria-db.github.io/rxs2tria/articles/update-combine.md)

@@ -122,24 +122,16 @@ included. Launch the app with:
 
 ``` r
 
-launch_flags_app()
+launch_flags_app(data = QWA_data, meta = QWA_meta, profile = prf_sector)
 ```
 
-In the app, choose **“Load data from csv files”** and provide:
-
-- **QWA profile data** (optional) — a profile CSV, e.g. one you wrote
-  with
-  [`write_QWAprofile()`](https://tria-db.github.io/rxs2tria/reference/write_QWAprofile.md)
-  after computing it as above.
-- **QWA rings data** — the rings CSV (`.csv` or `.csv.gz`) of the
-  dataset.
-- **Images metadata** — here you can upload the **QWAmetadata `.json`**
-  directly: the app extracts its `$images` component automatically. (A
-  standalone `QWAimages` `.csv` is also accepted.)
-
-Alternatively, choose **“Load data from R environment”** and refer to
-objects you have already read in, for example `prf_sector`,
-`QWA_data$rings`, and `QWA_meta$images`.
+and choose **“Load data passed from R session”** in the input dialog.
+Alternatively, launch the app without arguments, choose **“Load data
+from files”** and select the folder of the dataset: the app offers the
+rings file, the `QWAmetadata` `.json` as images metadata and, if you
+saved one with
+[`write_QWAprofile()`](https://tria-db.github.io/rxs2tria/reference/write_QWAprofile.md),
+the sector profile.
 
 Opening images from the app is not available for TRIA dataset files, as
 they carry no local image paths.

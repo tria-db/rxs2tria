@@ -37,3 +37,9 @@ update_QWAimages(meta, imgs_to_reread, settings_date_orders = NULL)
 An updated
 [QWAimages](https://tria-db.github.io/rxs2tria/reference/QWAimages.md)
 object
+
+## See also
+
+[`update_QWAdata()`](https://tria-db.github.io/rxs2tria/reference/update_QWAdata.md),
+[`update_QWAmetadata()`](https://tria-db.github.io/rxs2tria/reference/update_QWAmetadata.md),
+[`vignette("update-combine")`](https://tria-db.github.io/rxs2tria/articles/update-combine.md)

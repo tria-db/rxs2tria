@@ -30,11 +30,18 @@ pak::pak("tria-db/rxs2tria")
 ### Development version
 
 To get the newest features and bug fixes, you can install the
-development version:
+development version. The documentation website covers the release
+version only, so build the vignettes locally to read them with
+`browseVignettes("rxs2tria")`:
 
 ``` r
 
-pak::pak("tria-db/rxs2tria@develop")
+options(pkg.build_vignettes = TRUE)
+pak::pak("tria-db/rxs2tria@develop", dependencies = TRUE)
+
+# or with another remote package installer, such as:
+# devtools::install_github("tria-db/rxs2tria@develop", build_vignettes = TRUE, dependencies = TRUE)
+# remotes::install_github("tria-db/rxs2tria@develop", build_vignettes = TRUE, dependencies = TRUE)
 ```
 
 ### Troubleshooting

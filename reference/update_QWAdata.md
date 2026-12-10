@@ -75,3 +75,9 @@ inspected again, e.g. in the flags Shiny app or by re-applying any
 custom rule for `exclude_issues`. Only if a re-analysis was minor and
 did not change the dating, use `reset_manual_flags = FALSE` to keep the
 previous manual flags.
+
+## See also
+
+[`update_QWAimages()`](https://tria-db.github.io/rxs2tria/reference/update_QWAimages.md),
+[`update_QWAmetadata()`](https://tria-db.github.io/rxs2tria/reference/update_QWAmetadata.md),
+[`vignette("update-combine")`](https://tria-db.github.io/rxs2tria/articles/update-combine.md)

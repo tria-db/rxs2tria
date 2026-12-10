@@ -10,18 +10,36 @@ optionally, a validated zip of supplementary files) ready on disk.
 
 ------------------------------------------------------------------------
 
+## Final files
+
+The submitted files can be written in R
+([`write_QWAmetadata()`](https://tria-db.github.io/rxs2tria/reference/write_QWAmetadata.md),
+[`write_QWAdata()`](https://tria-db.github.io/rxs2tria/reference/write_QWAdata.md))
+or saved from the apps: the metadata app saves the `QWAmetadata`
+`.json`, and the save dialog of the flags app can write the rings
+together with the cells and the images metadata. Make sure they come
+from the final objects: after the metadata app, continue with
+`QWA_meta$images` rather than the original `QWAimages` object (it
+contains the values entered in the app, e.g. `only_ew`, `img_comment`);
+after the flags app, with the returned data
+([`vignette("flags-app")`](https://tria-db.github.io/rxs2tria/articles/flags-app.md)).
+Check the final files before submitting (Step 8 of
+[`vignette("workflow")`](https://tria-db.github.io/rxs2tria/articles/workflow.md)).
+
+------------------------------------------------------------------------
+
 ## What to submit
 
 A submission consists of:
 
-1.  **The `QWAmetadata` `.json`**: exported from the Shiny metadata app
-    (`<date>_TRIA_<ds_name>_collected_metadata.json`) or written with
+1.  **`{dataset_name}_QWAmetadata.json`**: saved from the Shiny metadata
+    app or written with
     [`write_QWAmetadata()`](https://tria-db.github.io/rxs2tria/reference/write_QWAmetadata.md).
 2.  **`{dataset_name}_QWAcells.csv(.gz)`** and
     **`{dataset_name}_QWArings.csv(.gz)`**: written with
-    [`write_QWAdata()`](https://tria-db.github.io/rxs2tria/reference/write_QWAdata.md).
-    The rings file may also have been saved via the Shiny flags app, if
-    it was used for assigning data quality flags to years.
+    [`write_QWAdata()`](https://tria-db.github.io/rxs2tria/reference/write_QWAdata.md)
+    or the save dialog of the Shiny flags app, if it was used for
+    assigning data quality flags to years.
 3.  Optionally, **one zip archive of supplementary files** (original and
     annotated images, raw ROXAS / ROXAS AI output, reference series,
     etc.) and the **supplementary CSV** describing it (see

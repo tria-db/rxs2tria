@@ -13,9 +13,11 @@ missing or `NA`, duplicate `image_label`s, `$software` not matching the
 - an unsound data structure: labels not starting with their parent
   label, or a label in more than one parent;
 
-- `outmost_year` in the future;
+- images without any settings or image file data (e.g. missing source
+  files);
 
-- missing `spatial_resolution`.
+- missing `spatial_resolution` or `outmost_year`, or `outmost_year` in
+  the future (the settings used in the data processing).
 
 ## Usage
 
@@ -47,9 +49,7 @@ check_QWAimages(x, submission = TRUE, strict = FALSE)
 
 ## Details
 
-Also informs about missing optional columns and empty values, except for
-the source file names (`fname_*`, only needed during processing) and the
-often incomplete EXIF data (`img_created_at`, `img_software`).
+Also informs about missing optional columns.
 
 ## See also
 

@@ -50,4 +50,5 @@ Submission files only; TRIA dataset files are not edited.
 
 [`combine_QWAimages()`](https://tria-db.github.io/rxs2tria/reference/combine_QWAimages.md),
 [`combine_QWAdata()`](https://tria-db.github.io/rxs2tria/reference/combine_QWAdata.md),
-[`update_QWAmetadata()`](https://tria-db.github.io/rxs2tria/reference/update_QWAmetadata.md)
+[`update_QWAmetadata()`](https://tria-db.github.io/rxs2tria/reference/update_QWAmetadata.md),
+[`vignette("update-combine")`](https://tria-db.github.io/rxs2tria/articles/update-combine.md)

@@ -1,7 +1,8 @@
 # Write a QWAdata object to files
 
 Cells and rings are written as (compressed) CSV files. Empty values are
-written as empty fields.
+written as empty fields. To write only one component, provide only the
+corresponding `file_cells`/`file_rings` argument.
 
 ## Usage
 
@@ -28,15 +29,16 @@ write_QWAdata(
 
 - dir:
 
-  Directory to write to. Files are auto-named
-  `{dataset_name}_QWAcells.csv(.gz)` and
+  Directory to write the components present in `x` to. Files are
+  auto-named `{dataset_name}_QWAcells.csv(.gz)` and
   `{dataset_name}_QWArings.csv(.gz)`. Mutually exclusive with
   `file_cells`/`file_rings`.
 
 - file_cells, file_rings:
 
-  Explicit output paths for the cells and rings CSV files. Both must be
-  provided together. Mutually exclusive with `dir`.
+  Explicit output paths for the cells and rings CSV files. Either or
+  both may be given; only the given components are written. Mutually
+  exclusive with `dir`.
 
 - dataset_name:
 
@@ -67,7 +69,8 @@ write_QWAdata(
 
 ## Value
 
-A named list of written file paths, invisibly.
+A named list of written file paths (`NULL` for components not written),
+invisibly.
 
 ## See also
 

@@ -26,7 +26,8 @@ complete_flags(x, meta, exclude_mode = NULL)
   [QWAimages](https://tria-db.github.io/rxs2tria/reference/QWAimages.md)
   object or data.frame providing image-level information on
   `spatial_resolution` (required for the incomplete innermost ring
-  check) and `outmost_year`.
+  check). Only used if `incomplete_ring` is not yet in `x$rings`, may be
+  `NULL` otherwise.
 
 - exclude_mode:
 

@@ -10,15 +10,17 @@ output of
 or
 [`get_roxas_files()`](https://tria-db.github.io/rxs2tria/reference/get_roxas_files.md),
 or as the individual file path vectors `files_settings` and
-`files_images`. Exactly one of the two input styles must be used. When
-passed as vectors, `files_images` must be in the same order as
-`files_settings`.
+`files_images`. When passed as vectors, `files_images` must be in the
+same order as `files_settings`.
 
 For ROXAS files, image EXIF metadata are extracted from the image files
 and then joined to the settings data. For ROXAS AI files, the EXIF
 metadata are already embedded in the settings JSON files and read from
-there directly; the image files are only used to get the actual image
-file size.
+there directly; the image files are only used to get the image file
+size, and for images without a readable settings file.
+
+Missing (`NA`), unreadable or non-existing files leave the corresponding
+metadata empty, with a warning.
 
 If `roxas_version` is not supplied, it is auto-detected from the
 settings file names.
@@ -45,11 +47,12 @@ collect_settings_data(
 
 - files_settings:
 
-  Vector of ROXAS settings file names.
+  Vector of ROXAS settings file names (`NA` for missing settings files).
 
 - files_images:
 
-  Vector of image file names in the same order as `files_settings`.
+  Vector of image file names in the same order as `files_settings` (`NA`
+  for missing images files).
 
 - roxas_version:
 
@@ -59,4 +62,4 @@ collect_settings_data(
 
 ## Value
 
-A dataframe containing the extracted data.
+A data frame containing the extracted data.

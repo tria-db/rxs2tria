@@ -33,6 +33,12 @@ collect_raw_outputs(df_structure, roxas_version, ftype)
 A data frame with the relevant raw measurements data from all files
 combined.
 
+## Details
+
+Missing (`NA`) or empty files contribute no rows, unreadable files no
+rows with a warning. Images without data are reported by
+[`collect_raw_data()`](https://tria-db.github.io/rxs2tria/reference/collect_raw_data.md).
+
 ## See also
 
 [`collect_raw_data()`](https://tria-db.github.io/rxs2tria/reference/collect_raw_data.md)

@@ -23,10 +23,12 @@ build_QWAimages(df_structure, df_settings)
 
 - df_settings:
 
-  Data frame with extracted ROXAS (AI) settings data. Any datetime
-  columns must already be converted to `POSIXct` (manual conversion is
-  required for `meas_created_at` in classic ROXAS, see the `workflow`
-  vignette).
+  Data frame with extracted ROXAS (AI) settings data from
+  [`collect_settings_data()`](https://tria-db.github.io/rxs2tria/reference/collect_settings_data.md),
+  matched to `df_structure` by `fname_settings` (or `fname_image` for
+  images without a settings file). Any datetime columns must already be
+  converted to `POSIXct` (manual conversion is required for
+  `meas_created_at` in classic ROXAS, see the `workflow` vignette).
 
 ## Value
 

@@ -18,6 +18,8 @@ if the object is not a valid `QWAmetadata` or if IDs in `$sites`,
 - not exactly one contact person, or `author_nr` not numbering the
   authors from 1 to n;
 
+- ORCIDs with an invalid check digit;
+
 - country codes not in ISO 3166-1 alpha-2;
 
 - species codes not in the ITRDB list, or species columns of `$trees`
@@ -56,8 +58,8 @@ check_QWAmetadata(x, strict = FALSE)
 
 ## Details
 
-Also informs about missing optional columns and absent optional
-components.
+Also informs about missing optional columns, absent optional components
+and a licence `"other"` (to be sent with the submission).
 
 ## See also
 

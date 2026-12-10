@@ -22,12 +22,15 @@ files can all be correctly identified.
 
 The automatic inference of resource type and linked label leverages the
 suffix file name conventions used by ROXAS and ROXAS AI plus the
-original image file names. The results are checked for validity (e.g. if
-there were files for which the resource type or label could not be
-inferred), with warnings raised in case of issues. Two additional
-columns (`status`/`note`) are generated during the validity check and
-describe how the resource would be treated upon submission (`"ok"`,
-`"review"`, `"ignore"`) and why.
+original image file names. If an original image exists in several
+formats, only the highest-priority format is kept (as in
+[`get_roxas_files()`](https://tria-db.github.io/rxs2tria/reference/get_roxas_files.md))
+and the other copies are marked as junk. The results are checked for
+validity (e.g. if there were files for which the resource type or label
+could not be inferred), with warnings raised in case of issues. Two
+additional columns (`status`/`note`) are generated during the validity
+check and describe how the resource would be treated upon submission
+(`"ok"`, `"review"`, `"ignore"`) and why.
 
 Inspect the returned data frame and address any raised warnings. You may
 want to manually change the contents of the input directory

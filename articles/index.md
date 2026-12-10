@@ -4,6 +4,8 @@
 
 - [Step-by-step
   instructions](https://tria-db.github.io/rxs2tria/articles/workflow.md):
+- [Update and combine
+  data](https://tria-db.github.io/rxs2tria/articles/update-combine.md):
 - [Adding supplementary
   files](https://tria-db.github.io/rxs2tria/articles/supplementary.md):
 - [Submitting a dataset to

@@ -68,12 +68,13 @@ and it can be left out of the pattern.
 
 Adapt the pattern to match your naming convention using named regex
 groups. Supported group names: site, species, tree, woodpiece, slide,
-image. Example below assumes the common convention
-`{site}_{species}_{tree}_{slide}_{image}` with alphanumeric components
-and one woodpiece per tree (no separate woodpiece identifier). If your
-naming includes a woodpiece identifier, you can add it (e.g. by
-including “(?\[\[:alnum:\]\]+)” between the tree and slide groups). See
-the documentation of
+image. If not all levels are used, always keep the hightest possible
+hierarchical level in the pattern. Example below assumes the common
+convention `{site}_{species}_{tree}_{slide}_{image}` with alphanumeric
+components and one woodpiece per tree (no separate woodpiece
+identifier). If your naming includes a woodpiece identifier, you can add
+it (e.g. by including “(?\[\[:alnum:\]\]+)” between the tree and slide
+groups). See the documentation of
 [`extract_data_structure()`](https://tria-db.github.io/rxs2tria/reference/get_structure_from_filenames.md)
 for more information.
 
@@ -169,14 +170,15 @@ To provide the site-, tree-, woodpiece-, slide-, and dataset-level
 metadata required for a TRIA submission, use the interactive metadata
 Shiny app. It takes a `QWAimages` object as its starting point and
 guides you through filling in the required fields. The output is a full
-`QWAmetadata` object, which is exported as a `.json` file. Partially
-completed submissions can be reloaded and continued at any time.
+`QWAmetadata` object, saved as a `.json` file in the app and returned
+when quitting the app. Partially completed submissions can be reloaded
+and continued at any time.
 
 ``` r
 
-launch_metadata_app()
+QWA_meta <- launch_metadata_app(meta = rxs_images, dir = path_out)
 
-# After exporting and closing the app, optionally read the result back:
+# Alternatively, read the saved file back:
 # QWA_meta <- read_QWAmetadata("path/to/output_data/example_dataset_QWAmetadata.json")
 ```
 
@@ -307,31 +309,38 @@ measurements and allows you to annotate individual rings with data
 quality flags (e.g. compression wood, cracks) and discrete feature flags
 (e.g. blue rings, frost rings).
 
-The app takes as input (loaded from file or from the current R
-environment):
+The app takes as input, passed to
+[`launch_flags_app()`](https://tria-db.github.io/rxs2tria/reference/launch_flags_app.md)
+or loaded from a folder of saved files in the app:
 
-- The `$rings` component of a `QWAdata` object (required).
+- A `QWAdata` object (required). The app shows its rings; the cells, if
+  present, are only kept to save them.
 - A sector `QWAprofile` (optional) — plotted alongside the ring time
   series to aid visual inspection.
-- A `QWAimages` object (optional) — used to display image-level comments
-  and to allow opening image files directly from the app.
+- The image metadata (optional), a `QWAimages` or `QWAmetadata` object —
+  used to filter by site and species, to open image files directly from
+  the app, and to review image-level comments.
 
-The output is the `QWAdata$rings` data frame with additional columns for
-the flags, `comment` and `affected_tissue`. If image-level comments were
-reviewed, the app also saves the image metadata with the
-`comment_handled` column. The rings can be saved to file and read back
-to update the `QWAdata` object:
+The edits are the flag columns, `comment` and `affected_tissue` in the
+rings, and, if image comments were reviewed, `comment_handled` in the
+image metadata. The app saves them to file (by default in the folder
+`dir`), and returns the data with the edits when it is closed:
 
 ``` r
 
-launch_flags_app()
+flags_out <- launch_flags_app(data = QWA_data, meta = rxs_images,
+                              profile = prf_sector, dir = path_out)
 
-# To update QWA_data$rings with the edited output:
-# QWA_data$rings <- read_QWAdata(
-#   file_rings = "path/to/output_data/example_dataset_edited_QWArings.csv")$rings
-# QWA_data$rings <- df_rings_edited  # or directly from a data frame in the env
+QWA_data$rings <- flags_out$data$rings
+# rxs_images <- flags_out$meta # if image comments were reviewed
+# If the cells were not saved with the rings in the app:
 # write_QWAdata(QWA_data, dir = path_out, dataset_name = dataset_name, overwrite = TRUE)
 ```
+
+To review the image comments entered in the metadata app, pass
+`QWA_meta` as `meta`: the app saves `comment_handled` into the
+`QWAmetadata` `.json` and returns the updated object (see
+[`vignette("flags-app")`](https://tria-db.github.io/rxs2tria/articles/flags-app.md)).
 
 [`extract_ring_measures()`](https://tria-db.github.io/rxs2tria/reference/extract_ring_measures.md)
 returns the ring measurements without the excluded rings, as input for
@@ -348,126 +357,12 @@ for a full walkthrough of the app.
 
 ------------------------------------------------------------------------
 
-### Update images (Step 6c)
+### Update and combine data (Step 6c)
 
-[`update_QWAdata()`](https://tria-db.github.io/rxs2tria/reference/update_QWAdata.md)
-synchronises a `QWAdata` object with a `QWAimages` object: images new in
-`rxs_images` are read and added, images no longer in `rxs_images` are
-removed, and images listed in `imgs_to_reread` are read again from their
-raw data files. This avoids reprocessing the entire dataset.
-Duplicate-ring flags are recalculated for all woodpiece-years affected
-by these changes. Added and re-read images are new data: inspect their
-flags again (Step 6b) or re-apply any custom rule for `exclude_issues`.
-
-#### Re-analysed images
-
-If data processing reveals issues in the raw data and you re-analyse one
-or more images with ROXAS or ROXAS AI:
-
-1.  Replace the output files in `path_in` with the newly generated
-    files.
-2.  Re-read the settings/metadata for those images in the `QWAimages`
-    object (no need to repeat Steps 1 and 2):
-
-``` r
-
-rxs_images <- update_QWAimages(rxs_images,
-  imgs_to_reread = c("IMAGELABEL1", "IMAGELABEL2"),
-  settings_date_orders = settings_date_orders) # same as defined in Step 3
-# if a QWAmetadata object exists, update it as well (keeps the values
-# entered in the metadata app):
-# QWA_meta <- update_QWAmetadata(QWA_meta, rxs_images)
-```
-
-3.  Update the `QWAdata` object. For the re-read images, derived
-    measures and automatic flags are recalculated. By default, any
-    manual edits made in the flags app for these images are also reset.
-    Set `reset_manual_flags = FALSE` to keep them only if the
-    re-analysis was minor and the dating was not affected:
-
-``` r
-
-QWA_data <- update_QWAdata(QWA_data, meta = rxs_images,
-  imgs_to_reread = c("IMAGELABEL1", "IMAGELABEL2"))
-```
-
-4.  Review `only_ew` and `img_comment` of the re-analysed images in the
-    metadata app, e.g. a comment noting that the image needs
-    re-analysis.
-
-#### Added or removed images
-
-To add images, there are two options:
-
-- Rerun Steps 1–3 on the updated `path_in` to rebuild `rxs_images`. Any
-  `only_ew` and `img_comment` values entered in the metadata app are
-  then missing from `rxs_images`
-  ([`update_QWAmetadata()`](https://tria-db.github.io/rxs2tria/reference/update_QWAmetadata.md)
-  below fills them in).
-- Run Steps 1–3 on a separate folder containing only the new images to
-  obtain `rxs_images_new`, and combine it with the existing object. This
-  keeps existing values. Both objects must have the same ROXAS version
-  and distinct image labels:
-
-``` r
-
-rxs_images <- combine_QWAimages(rxs_images, rxs_images_new)
-```
-
-To remove images, filter them from `rxs_images`:
-
-``` r
-
-rxs_images <- rxs_images |>
-  dplyr::filter(!image_label %in% c("IMAGELABEL1", "IMAGELABEL2"))
-```
-
-Then update the `QWAdata` object:
-
-``` r
-
-QWA_data <- update_QWAdata(QWA_data, meta = rxs_images)
-```
-
-If a `QWAmetadata` object exists, update it as well. This replaces its
-images and adds or removes the corresponding rows (and updates the
-counts) in the sites, trees, woodpieces and slides tables, keeping the
-existing metadata. Any `only_ew` and `img_comment` values missing or
-`NA` in `rxs_images` are filled from `QWA_meta$images`, so this also
-recovers them after a rebuild. Complete any added rows in the metadata
-app.
-
-``` r
-
-QWA_meta <- update_QWAmetadata(QWA_meta, rxs_images)
-```
-
-#### Combining datasets
-
-Two datasets prepared separately, e.g. from different input folders, can
-be combined with
-[`combine_QWAimages()`](https://tria-db.github.io/rxs2tria/reference/combine_QWAimages.md),
-[`combine_QWAdata()`](https://tria-db.github.io/rxs2tria/reference/combine_QWAdata.md)
-and
-[`combine_QWAmetadata()`](https://tria-db.github.io/rxs2tria/reference/combine_QWAmetadata.md).
-Both must have the same ROXAS version and distinct image labels. Where
-both contain the same entry (e.g. a shared site or author), the first
-object takes precedence. Duplicate-ring flags are recalculated for
-woodpiece-years with rings from both datasets.
-
-``` r
-
-rxs_images <- combine_QWAimages(rxs_images_1, rxs_images_2)
-QWA_data <- combine_QWAdata(QWA_data_1, QWA_data_2)
-QWA_meta <- combine_QWAmetadata(QWA_meta_1, QWA_meta_2)
-```
-
-After any of these updates, save the data again:
-
-``` r
-
-write_QWAdata(QWA_data, dir = path_out, dataset_name = dataset_name, overwrite = TRUE)
-```
+If the steps above reveal issues in the raw data, you can re-analyse
+images, add or remove images, or combine datasets prepared separately
+(e.g. one site at a time) without repeating the completed steps. See
+[`vignette("update-combine")`](https://tria-db.github.io/rxs2tria/articles/update-combine.md).
 
 ------------------------------------------------------------------------
 

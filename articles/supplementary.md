@@ -230,7 +230,7 @@ For example `*_Output_Cells.txt` becomes `"roxas_output_cells"`,
 | QWAprofile | dataset | DSName_QWAprofile.csv | QWAprofile.csv(.gz)?\$ | rxs2tria |
 | reference_series | dataset | SITE_SPECIES.rwl | .rwl\$ | processing |
 | image_panorama | woodpiece | WPNAME_Panorama.png; WPNAME_Panorama.xcf | Panorama.(png\|xcf\|tif\|tiff)\$ | processing |
-| image_original | image | IMGNAME.jpg; IMGNAME.scan.jpg; IMGNAME.scan.jpeg; IMGNAME.rxs.jpg; IMGNAME.png | (.(scan\|rxs))?.(jpg\|jpeg\|png)\$ | processing |
+| image_original | image | IMGNAME.jpg; IMGNAME.tif; IMGNAME.scan.jpg; IMGNAME.scan.jpeg; IMGNAME.rxs.jpg; IMGNAME.png | (.(scan\|rxs))?.(jpe?g\|png\|tiff?\|bmp\|jp2\|pct\|pict)\$ | processing |
 | image_preview | slide | SLIDENAME_Preview.jpg | Preview.(jpg\|jpeg)\$ | processing |
 | roxas_full_output_summary | dataset | \_ROXAS_Output_Summary\_\_DSNAME.xlsx | ROXAS_Output_Summary.\*.xlsx\$ | roxas |
 | image_refseries | analysis | IMGNAME_ReferenceSeries.jpg; IMGNAME_ReferenceSeries.gif; IMGNAME_ReferenceSeries_Original.jpg; IMGNAME_ReferenceSeriesLong.jpg | \_ReferenceSeries(Long\|\_Original)?.(jpg\|jpeg\|gif)\$ | roxas |
@@ -359,10 +359,12 @@ Every row is assigned a `status`, computed automatically by
   label.
 - **`"ignore"`**: a junk file (ROXAS `_bu` backups, calibration files of
   annotated, preview and reference series images, `_TRACHEIDMASK`
-  images). Never part of what gets uploaded as supplementary files to
-  TRIA. Any file where you manually set the `resource_type` to `"junk"`
-  gets the same treatment. However, you may want to remove these files
-  from the directory yourself to decrease the submission file size.
+  images, copies of an original image in lower-priority formats, as in
+  [`get_roxas_files()`](https://tria-db.github.io/rxs2tria/reference/get_roxas_files.md)).
+  Never part of what gets uploaded as supplementary files to TRIA. Any
+  file where you manually set the `resource_type` to `"junk"` gets the
+  same treatment. However, you may want to remove these files from the
+  directory yourself to decrease the submission file size.
 
 The console output tells you where things stand: once no row needs
 review, you’ll see a confirmation that the dataset is ready to zip;

@@ -85,19 +85,58 @@ One row per cell. Columns fall into three groups:
 coordinates `xpix` / `ypix`.
 
 **Raw measurements**: cell dimensions and wall thickness directly from
-ROXAS — lumen dimensions (`drad`, `dtan`), radial distribution
-(`rraddistr`), lumen area (`la`), cell wall areas (`cwa`), and cell wall
-thicknesses (`cwtrad`, `cwttan`, `cwtall`, `rtsr`).
+ROXAS, e.g. lumen area (`la`), lumen diameters (`drad`, `dtan`) and cell
+wall thicknesses (`cwtrad`, `cwttan`).
 
 **Derived measures** (`colType` `derived`, added by
-[`complete_QWAdata()`](https://tria-db.github.io/rxs2tria/reference/complete_QWAdata.md)):
-`tca`, `rwd2`, `dcwt`, `cwtall_adj`, `cdrad`, `cdtan`, `cdratio`,
-`sector100`.
+[`complete_QWAdata()`](https://tria-db.github.io/rxs2tria/reference/complete_QWAdata.md)),
+e.g. total cell area (`tca`) and cell diameters (`cdrad`, `cdtan`).
 
 **Estimate** (added by
 [`complete_QWAdata()`](https://tria-db.github.io/rxs2tria/reference/complete_QWAdata.md)):
 `ew_lw` (earlywood / latewood classification based on Mork’s index;
 depends on method choices, so always kept).
+
+All `$cells` columns
+
+| Column | Name | Unit | Description | Group |
+|:---|:---|:---|:---|:---|
+| `image_label` | Image label |  | Identifying code for the image; join key to QWAimages | Identifier |
+| `year` | Year |  | Ring affiliation (calendar year of cell formation) | Identifier |
+| `xpix` | X coordinate (pixel) | pixel | Cell center x coordinate in the image | Identifier |
+| `ypix` | Y coordinate (pixel) | pixel | Cell center y coordinate in the image | Identifier |
+| `raddistr` | Radial distance | µm | Radial distance of cell center from inner ring boundary | Measurement |
+| `rraddistr` | Relative radial distance | % | Relative radial position of cell center within annual ring (0 = at proximal boundary, 99.99 = at distal boundary) | Measurement |
+| `nbrno` | Neighbour count |  | Number of cells in the group the target cell is part of | Measurement |
+| `nbrid` | Neighbour group ID |  | ID of all cells belonging to the same group as target cell (remains blank if target cell is solitary) | Measurement |
+| `la` | Lumen area | µm² | Cell lumen area | Measurement |
+| `asp` | Aspect ratio |  | Aspect of cell: Ratio between major axis and minor axis of ellipse equivalent to object | Measurement |
+| `majax` | Major axis deviation | degrees | Absolute angular deviation of major cell axis from line towards the X/Y origin | Measurement |
+| `kh` | Hydraulic conductivity |  | Theoretical hydraulic conductivity \[m4*s-1*MPa-1\] as approximated by Poiseuille’s law and adjusted to elliptical tubes | Measurement |
+| `cwtpi` | CWT pith side | µm | Cell wall thickness on the inner (pith) side | Measurement |
+| `cwtba` | CWT bark side | µm | Cell wall thickness on the bark side | Measurement |
+| `cwtle` | Left CWT | µm | Cell wall thickness on the left tangential side (ROXAS: viewed from pith, ROXAS AI: as viewed in image) | Measurement |
+| `cwtri` | Right CWT | µm | Cell wall thickness on the right tangential side (ROXAS: viewed from pith, ROXAS AI: as viewed in image) | Measurement |
+| `cwttan` | Tangential CWT | µm | Mean tangential cell wall thickness ((cwtle + cwtri) / 2) | Measurement |
+| `cwtrad` | Radial CWT | µm | Mean radial cell wall thickness ((cwtpi + cwtba) / 2) | Measurement |
+| `cwtall` | CWT mean | µm | Mean of all four cell wall thicknesses. | Measurement |
+| `rtsr` | Radial thickness-to-span ratio |  | Radial thickness-to-span ratio, Mork’s index | Measurement |
+| `ctsr` | Circular thickness-to-span ratio |  | Circular thickness-to-span ratio: ratio between 4x single cell wall thickness (CWTall) and tracheid diameter (assuming a circle area-equivalent to the lumen area) | Measurement |
+| `dh` | Hydraulic diameter | µm | Hydraulic diameter of cell (i.e. correcting for effect of elliptical shape on flow) | Measurement |
+| `drad` | Radial lumen diameter | µm | Radial cell lumen diameter (measured in bark-to-pith direction, but corrected for ring inclination) | Measurement |
+| `dtan` | Tangential lumen diameter | µm | Tangential cell lumen diameter (measured tangentially to pith, but corrected for ring inclination) | Measurement |
+| `tb2` | Cell wall reinforcement |  | Cell wall reinforcement index ((t/b)², t is the double cell wall thickness and b the length of the same cell wall; the smaller of the radial or tangential values is selected) | Measurement |
+| `cwa` | Cell wall area | µm² | Cross-sectional area of the cell wall. | Measurement |
+| `rwd` | Radial wall diameter | µm | Radial wall diameter. | Measurement |
+| `tca` | Total cell area | µm² | Total cross-sectional cell area (la + cwa). | Derived |
+| `rwd2` | CWT-to-lumen ratio (radial) |  | Ratio of radial CWT to radial lumen diameter (cwtrad / drad). | Derived |
+| `dcwt` | Cell wall density fraction |  | Fraction of total cell area occupied by cell wall (cwa / tca). | Derived |
+| `cwtall_adj` | Adjusted mean CWT | µm | cwttan for earlywood-like cells (rtsr \< 1), cwtall otherwise. | Derived |
+| `cdrad` | Total radial cell diameter | µm | Total radial cell diameter including walls (drad + 2 \* cwttan). | Derived |
+| `cdtan` | Total tangential cell diameter | µm | Total tangential cell diameter including walls (dtan + 2 \* cwtrad). | Derived |
+| `cdratio` | Cell diameter ratio |  | Ratio of total radial to total tangential cell diameter (cdrad / cdtan). | Derived |
+| `sector100` | Sector (1–100) |  | Radial position bin in a 100-sector division of the ring width | Derived |
+| `ew_lw` | Earlywood / latewood |  | Earlywood or latewood classification based on Mork’s index | Estimate |
 
 ### `$rings`
 
@@ -121,6 +160,57 @@ logical columns described in the next section.
 [`vignette("flags-app")`](https://tria-db.github.io/rxs2tria/articles/flags-app.md)).
 They are never added by
 [`complete_QWAdata()`](https://tria-db.github.io/rxs2tria/reference/complete_QWAdata.md).
+
+All `$rings` columns
+
+| Column | Name | Unit | Description | Group |
+|:---|:---|:---|:---|:---|
+| `woodpiece_label` | Woodpiece label |  | Identifying code for the woodpiece | Identifier |
+| `slide_label` | Slide label |  | Identifying code for the slide | Identifier |
+| `image_label` | Image label |  | Identifying code for the image; join key to QWAimages and cells | Identifier |
+| `year` | Year |  | Calendar year of the annual ring | Identifier |
+| `cno` | Cell count |  | Number of cells in the ring; ROXAS output, recounted from the cells data | Measurement |
+| `mrw` | Mean ring width | µm | Mean radial width of the annual ring | Measurement |
+| `ra` | Ring area | mm² | Total area of the annual ring in the image (in linear samples without extrapolation to sector limits (net area), in circular samples with extrapolation to sector limits, even if outside of image) | Measurement |
+| `rvgi` | Ring vessel grouping index |  | Vessel grouping index per annual rings: Mean number of cells per group (solitary cells are also considered as a group) | Measurement |
+| `rvsf` | Ring vessel solitary fraction | % | Vessel solitary fraction per annual rings: Fraction of solitary cells with respect to all cells | Measurement |
+| `rgsgv` | Ring group size of grouped vessels |  | Mean group size of grouped / non-solitary cells per annual rings; | Measurement |
+| `aoiar` | Area of interest area | mm² | Cumulative area of all AOI’s within each annual ring | Measurement |
+| `dhw` | Hydraulically weighted mean diameter | µm | Ring-level hydraulically weighted mean diameter (sum(cell_dh^(5)/sum(cell_dh)4); (Kolb & Sperry, 1998)) | Measurement |
+| `dhm` | Mean hydraulic diameter | µm | Mean hydraulic diameter per ring (sum(cell_dh^(4)/cno))0.25; (Tyree & Zimmermann, 2002)) | Measurement |
+| `eww` | Earlywood width | µm | Estimated earlywood width based on Mork’s index threshold | Estimate |
+| `lww` | Latewood width | µm | Estimated latewood width (mrw - eww) | Estimate |
+| `duplicate_ring` | Duplicate ring flag |  | TRUE if the same year appears in more than one image due to overlapping slides. | Automatic flag |
+| `exclude_dupl` | Exclude duplicate flag |  | TRUE for the duplicate ring(s) not selected as the preferred source (default values derived from cell count ranking) | Automatic flag |
+| `exclude_issues` | Exclude issues flag |  | TRUE for rings that should be excluded from analyses due to data quality issues (e.g. incomplete rings) | Automatic flag |
+| `affected_tissue` | Affected tissue |  | Can be used to indicate whether the data quality issue(s) affect the entire or only part of the ring | Flags app |
+| `incomplete_ring` | Incomplete ring flag |  | TRUE if the ring is at the inner or outer image border and the true ring boundary is not fully visible; mrw is unreliable or unavailable | Automatic flag |
+| `missing_ring` | Missing ring flag |  | TRUE if (almost) no cells were detected or ring was added manually during cross-dating (e.g. a wedging ring) | Automatic flag |
+| `x_dating` | Crossdating issue |  | Data quality flag: crossdating problem detected for this ring. | Flags app |
+| `compression_wood` | Compression wood |  | Data quality flag: compression wood present. | Flags app |
+| `orientation` | Orientation issue |  | Data quality flag: section orientation problem affecting measurements. | Flags app |
+| `cracks` | Cracks |  | Technical quality flag: cracks visible in the section. | Flags app |
+| `out_of_focus` | Out of focus |  | Technical quality flag: image is out of focus. | Flags app |
+| `paraffin` | Paraffin |  | Technical quality flag: paraffin residue visible. | Flags app |
+| `compressed_cells` | Compressed cells |  | Technical quality flag: cells are mechanically compressed. | Flags app |
+| `overlapping_cells` | Overlapping cells |  | Technical quality flag: cells overlap in the image. | Flags app |
+| `broken_cells` | Broken cells |  | Technical quality flag: broken or damaged cells present. | Flags app |
+| `tang_incomplete` | Tangentially incomplete |  | Technical quality flag: ring is cut off at the tangential image border. | Flags app |
+| `irreg_thickness` | Irregular/unequal thickness |  | Technical quality flag: irregular/unequal thickness. | Flags app |
+| `air_bubbles` | Air bubble(s) |  | Technical quality flag: air bubble(s). | Flags app |
+| `tyloses` | Tyloses |  | Other issue flag: tyloses present in vessels. | Flags app |
+| `decay` | Decay |  | Other issue flag: wood decay visible. | Flags app |
+| `other_disqual` | Other issue |  | Other issue flag: other data quality issue. | Flags app |
+| `blue_ring` | Blue ring |  | Discrete feature flag: blue ring (freeze damage during cell expansion). | Flags app |
+| `frost_ring` | Frost ring |  | Discrete feature flag: frost ring (freeze damage during cell wall formation). | Flags app |
+| `light_ring` | Light ring |  | Discrete feature flag: light ring (absence of latewood). | Flags app |
+| `iadf` | Intra-annual density fluctuation |  | Discrete feature flag: intra-annual density fluctuation. | Flags app |
+| `traum_resin_ducts` | Traumatic resin ducts |  | Discrete feature flag: presence of traumatic resin ducts. | Flags app |
+| `trabeculae` | Trabeculae |  | Discrete feature flag: presence of trabeculae. | Flags app |
+| `blue_cells` | Blue cells |  | Discrete feature flag: blue cells. | Flags app |
+| `red_cells` | Red cells |  | Discrete feature flag: red cells. | Flags app |
+| `other_discrete` | Other discrete feature |  | Discrete feature flag: other discrete features. | Flags app |
+| `comment` | Comment |  | Additional comments (not imported to TRIA DB) | Flags app |
 
 ------------------------------------------------------------------------
 
@@ -216,6 +306,10 @@ write_QWAdata(QWA_data, dir = "output/", dataset_name = "my_dataset")
 write_QWAdata(QWA_data,
               file_cells = "output/my_dataset_QWAcells.csv.gz",
               file_rings = "output/my_dataset_QWArings.csv.gz")
+
+# Write only rings (e.g. after editing flags):
+write_QWAdata(QWA_data, file_rings = "output/my_dataset_QWArings.csv.gz",
+              overwrite = TRUE)
 
 # Read back:
 QWA_data <- read_QWAdata(dir = "output/", dataset_name = "my_dataset")
