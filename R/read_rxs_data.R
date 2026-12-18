@@ -126,16 +126,17 @@ collect_raw_outputs <- function(df_structure, roxas_version, ftype) {
   # ROXAS AI files vary in delimiter (tab, semicolon, or comma); auto-detect
   delim <- if (roxas_version == "roxas") "\t" else NULL
 
-  df_raw_all <- df_structure |> 
-    dplyr::select(dplyr::all_of(c(structure_cols,fname_col))) |> 
-    dplyr::mutate(raw_data = purrr::map(
-      .data[[fname_col]],
-      # missing files contribute no rows
-      \(x) if (is.na(x)) data.frame(year = integer(0)) else
-        read_output_file(x, selcols, colname_variants, delim),
-      .progress = list(name = glue::glue("Reading {ftype} data files..."), clear = TRUE)
-    )) |> 
-    tidyr::unnest("raw_data") |> 
+  files <- df_structure[[fname_col]]
+  raw_data <- lapply(
+    cli::cli_progress_along(files, glue::glue("Reading {ftype} data files...")),
+    # missing files contribute no rows
+    \(i) if (is.na(files[i])) data.frame(year = integer(0)) else
+      read_output_file(files[i], selcols, colname_variants, delim))
+
+  df_raw_all <- df_structure |>
+    dplyr::select(dplyr::all_of(c(structure_cols,fname_col))) |>
+    dplyr::mutate(raw_data = raw_data) |>
+    tidyr::unnest("raw_data") |>
     dplyr::arrange(dplyr::pick("image_label", "year"))
 
   # make sure we have all measurement columns (adds NAs for missing)

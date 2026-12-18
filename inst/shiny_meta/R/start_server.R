@@ -4,14 +4,16 @@ start_server <- function(id, main_session, unsaved) {
     ns <- session$ns
 
     # reactive container for input data; datafiles: only in TRIA dataset
-    # files, not edited in the app; n_loads: counts the loads; file: the loaded
-    # file (NULL for launch and example data), dir: default folder to save to
+    # files, not edited in the app; submission: FALSE for TRIA dataset files
+    # (browse only); n_loads: counts the loads; file: the loaded file (NULL for
+    # launch and example data), dir: default folder to save to
     input_meta <- shiny::reactiveValues(
       source = "Please select input source and load data",
       images = NULL,
       dataset_tbls = NULL,
       site_tbls = NULL,
       datafiles = NULL,
+      submission = TRUE,
       n_loads = 0,
       file = NULL,
       dir = NULL
@@ -132,7 +134,14 @@ start_server <- function(id, main_session, unsaved) {
           )
         )
         if (inherits(res, "QWAimages")) res <- rxs2tria::QWAmetadata(images = res)
-        validated <- complete_QWAmetadata_quiet(res)
+        # TRIA dataset files are published: browsed as loaded, not completed
+        submission <- rxs2tria::is_submission(res)
+        if (submission) {
+          validated <- complete_QWAmetadata_quiet(res)
+        } else {
+          cli::cli_warn(c("!" = "TRIA dataset file: the dataset is published and opened for browsing only. Changes cannot be saved."))
+          validated <- res
+        }
         source <- switch(input$load_type,
           "launch" = glue::glue("passed from R session: {launch_call}"),
           "file" = file,
@@ -149,6 +158,7 @@ start_server <- function(id, main_session, unsaved) {
         input_meta$dataset_tbls <- validated[c("dataset","authors","funding","related")]
         input_meta$site_tbls <- validated[c("sites","trees","woodpieces","slides")]
         input_meta$datafiles <- validated$datafiles
+        input_meta$submission <- submission
         input_meta$n_loads <- input_meta$n_loads + 1
         input_meta$file <- file
         input_meta$dir <- switch(input$load_type,
@@ -326,6 +336,7 @@ start_server <- function(id, main_session, unsaved) {
           n = input_meta$n_loads, file = input_meta$file, dir = input_meta$dir
         )),
         datafiles = shiny::reactive(input_meta$datafiles),
+        submission = shiny::reactive(input_meta$submission),
         images = image_data_out,
         dataset_tbls = shiny::reactive(input_meta$dataset_tbls),
         site_tbls = shiny::reactive(input_meta$site_tbls)

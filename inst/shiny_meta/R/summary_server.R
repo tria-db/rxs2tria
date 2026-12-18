@@ -58,10 +58,14 @@ summary_server <- function(id, main_session, start_out, dataset_out, site_out, u
       unsaved(FALSE)
     }) |> shiny::bindEvent(start_out$src())
 
+    # TRIA dataset files are browse only: not saved, edits not tracked
     shiny::observe({
-      has_data <- start_out$has_data()
-      shinyjs::toggleState("save_btn", condition = has_data)
-      shinyjs::toggleState("save_as_btn", condition = has_data)
+      can_save <- start_out$has_data() && start_out$submission()
+      shinyjs::toggleState("save_btn", condition = can_save)
+      shinyjs::toggleState("save_as_btn", condition = can_save)
+    })
+    shiny::observe({
+      if (!start_out$submission() && unsaved()) unsaved(FALSE)
     })
 
     # save as dialog (shinyFiles), opens in the folder of the last save, else
@@ -157,9 +161,9 @@ summary_server <- function(id, main_session, start_out, dataset_out, site_out, u
 
     # CLOSING THE APP ----------------------------------------------------------
     # metadata returned to R on close (cf. launch_metadata_app()), NULL
-    # without data
+    # without data or for TRIA dataset files
     meta_result <- function() {
-      if (!start_out$has_data()) return(NULL)
+      if (!start_out$has_data() || !start_out$submission()) return(NULL)
       data_combined()
     }
 

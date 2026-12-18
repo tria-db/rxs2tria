@@ -1,3 +1,7 @@
+# rxs2tria (development version)
+
+* Metadata app: TRIA dataset files open for browsing only (not saved or returned to R).
+
 # rxs2tria 0.1.5
 
 * `write_QWAdata()` writes only the components given by `file_cells` / `file_rings`, or with `dir` the components present in `x`. `read_QWAdata(dir =)` reads only files named `[{dataset_name}_]QWAcells/QWArings.csv(.gz)`; the `write_*()` functions inform when a file name does not follow this pattern.

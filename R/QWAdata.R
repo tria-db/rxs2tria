@@ -548,9 +548,9 @@ complete_flags <- function(x, meta, exclude_mode = NULL) {
 
   if ("missing_ring" %in% flag_cols_missing) {
     df_rings_log <- df_rings_log |>
-      dplyr::mutate(missing_ring = !.data$incomplete_ring &                  # wedging ring: cannot assess for incomplete in image 
+      dplyr::mutate(missing_ring = !.data$incomplete_ring & (                # incomplete ring: cut off by image border, cannot assess
                                     dplyr::coalesce(.data$mrw < 10, FALSE) | # close to 0 mrw, or close to 0 cno if mrw is na
-                                    (dplyr::coalesce(.data$cno < 5, FALSE) & is.na(.data$mrw)), # a wide ring with no cells usually has other issues
+                                    (dplyr::coalesce(.data$cno < 5, FALSE) & is.na(.data$mrw))), # a wide ring with no cells usually has other issues
                     no_MRW_other = is.na(.data$mrw) & !(.data$outermost_ring | .data$innermost_ring)) # TODO: check if this ever occurs and for what reason
   }
 
