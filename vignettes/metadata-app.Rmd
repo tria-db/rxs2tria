@@ -83,8 +83,8 @@ data** button in the sidebar), from one of three sources:
   `vignette("workflow")`), shown with your call.
 - **Load data from file**: choose a `QWAimages` `.csv(.gz)` file, or a
   `QWAmetadata` `.json(.gz)` file -- use the latter to resume a partially
-  completed submission (submission files only; TRIA dataset files are not
-  supported yet).
+  completed submission. TRIA dataset files open for browsing only: they
+  cannot be saved and are not returned to R.
 - **Load example data**: loads the small example dataset bundled with
   the package, useful for trying out the app without your own data.
 
