@@ -171,7 +171,8 @@ test_that("images without cells get cno NA in complete_rings, but no NA flags", 
   r <- suppressMessages(complete_flags(new_QWAdata(cells, r), meta))$rings
   flag_cols <- c("incomplete_ring", "missing_ring", "duplicate_ring", "exclude_dupl", "exclude_issues")
   expect_false(anyNA(r[flag_cols]))
-  expect_equal(r$missing_ring, c(FALSE, TRUE, FALSE, FALSE))
+  # outermost 2002 without mrw: incomplete, hence not missing
+  expect_equal(r$missing_ring, c(FALSE, FALSE, FALSE, FALSE))
   # duplicate 2001: the image with cells is selected
   expect_equal(r$exclude_dupl[r$year == 2001], c(FALSE, TRUE))
 })
